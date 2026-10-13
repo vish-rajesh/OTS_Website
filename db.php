@@ -4,7 +4,10 @@
  * SQLite via PDO — no server config needed, just drop this on any PHP host.
  */
 
-define('DB_PATH',      __DIR__ . '/database/ots.sqlite');
+require_once __DIR__ . '/config.php';
+
+// On the server, set DB_PATH in config.local.php to a file outside public_html
+define('DB_PATH',      env_secret('DB_PATH', __DIR__ . '/database/ots.sqlite'));
 define('UPLOADS_PATH', __DIR__ . '/uploads/');
 define('UPLOADS_URL',  'uploads/');
 
@@ -319,10 +322,15 @@ function _initSchema(PDO $db): void {
 }
 
 function _seedDefaults(PDO $db): void {
-    // Default admin account (change password immediately on first deploy!)
+    // First-run admin account: password comes from ADMIN_INITIAL_PASSWORD in config.local.php.
+    // Remove it from config.local.php once the admin has logged in and changed it.
     $cnt = $db->query("SELECT COUNT(*) FROM users WHERE role='admin'")->fetchColumn();
     if ($cnt == 0) {
-        $hash = password_hash('***REMOVED***', PASSWORD_DEFAULT);
+        $initial = env_secret('ADMIN_INITIAL_PASSWORD');
+        if ($initial === '') {
+            throw new RuntimeException('Set ADMIN_INITIAL_PASSWORD in config.local.php for first setup.');
+        }
+        $hash = password_hash($initial, PASSWORD_DEFAULT);
         $db->prepare("INSERT INTO users (email,password,first_name,last_name,role,membership_number,membership_status,email_verified)
                       VALUES (?,?,?,?,'admin','OTS-ADMIN','active',1)")
            ->execute(['admin@ottawatamilsangam.ca', $hash, 'Admin', 'OTS']);
@@ -331,17 +339,9 @@ function _seedDefaults(PDO $db): void {
         $db->exec("UPDATE users SET membership_status='active' WHERE role='admin' AND (membership_status IS NULL OR membership_status='none')");
     }
 
-    // Default coordinator account
-    $cnt2 = $db->query("SELECT COUNT(*) FROM users WHERE role='coordinator'")->fetchColumn();
-    if ($cnt2 == 0) {
-        $hash = password_hash('***REMOVED***', PASSWORD_DEFAULT);
-        $db->prepare("INSERT INTO users (email,password,first_name,last_name,role,membership_number,membership_status,email_verified)
-                      VALUES (?,?,?,?,'coordinator','OTS-COORD','active',1)")
-           ->execute(['coordinator@ottawatamilsangam.ca', $hash, 'Coordinator', 'OTS']);
-    } else {
-        $db->exec("UPDATE users SET email_verified=1 WHERE role='coordinator' AND (email_verified IS NULL OR email_verified=0)");
-        $db->exec("UPDATE users SET membership_status='active' WHERE role='coordinator' AND (membership_status IS NULL OR membership_status='none')");
-    }
+    // Existing coordinator accounts: keep verified/active flags (no default coordinator is created)
+    $db->exec("UPDATE users SET email_verified=1 WHERE role='coordinator' AND (email_verified IS NULL OR email_verified=0)");
+    $db->exec("UPDATE users SET membership_status='active' WHERE role='coordinator' AND (membership_status IS NULL OR membership_status='none')");
 
     // Default site content sections
     $sections = [

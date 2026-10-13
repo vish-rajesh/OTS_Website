@@ -1,8 +1,20 @@
 <?php
+// Server-only secrets: config.local.php is NOT in Git (see config.local.example.php)
+$OTS_SECRETS = [];
+$local = __DIR__ . '/config.local.php';
+if (is_file($local)) require $local;
+
+function env_secret(string $key, string $default = ''): string {
+    $v = getenv($key);
+    if ($v !== false && $v !== '') return $v;
+    return $GLOBALS['OTS_SECRETS'][$key] ?? $default;
+}
 /**
  * config.php — Ottawa Tamil Sangam · Site Configuration
  *
  * SETUP INSTRUCTIONS:
+ * All secrets go in config.local.php (copy config.local.example.php) or env vars — never in this file.
+ *
  * 1. Cloudinary (free photo hosting, 25GB): cloudinary.com
  *    Dashboard → API Keys → copy Cloud Name, API Key, API Secret
  * 2. Gmail SMTP (recommended — no signup needed):
@@ -15,21 +27,21 @@
 
 // Site
 // Base site URL — NO trailing slash and NO page path (mail.php appends /verify.php etc.)
-define('SITE_URL',  getenv('SITE_URL')  ?: 'http://localhost:8000');
+define('SITE_URL',  env_secret('SITE_URL', 'http://localhost:8000'));
 define('SITE_NAME', 'Ottawa Tamil Sangam');
 
 // Cloudinary — leave empty to use local file storage instead
-define('CLOUDINARY_CLOUD_NAME', 'detize8d2');
-define('CLOUDINARY_API_KEY','***REMOVED***');
-define('CLOUDINARY_API_SECRET', '***REMOVED***');
+define('CLOUDINARY_CLOUD_NAME', env_secret('CLOUDINARY_CLOUD_NAME'));
+define('CLOUDINARY_API_KEY',    env_secret('CLOUDINARY_API_KEY'));
+define('CLOUDINARY_API_SECRET', env_secret('CLOUDINARY_API_SECRET'));
 define('CLOUDINARY_FOLDER',  'ots-events');
 
 // Email — MAIL_PROVIDER: 'gmail' | 'resend' | 'php' | 'log'
 // 'log' writes emails to database/mail_log/ (dev mode, no sending)
-define('MAIL_PROVIDER',      getenv('MAIL_PROVIDER')      ?: 'gmail');
-define('GMAIL_USER',         getenv('GMAIL_USER')         ?: 'vishvag10@gmail.com');
-define('GMAIL_APP_PASSWORD', '***REMOVED***');
-define('RESEND_API_KEY',     getenv('RESEND_API_KEY')     ?: '');
+define('MAIL_PROVIDER',      env_secret('MAIL_PROVIDER', 'gmail'));
+define('GMAIL_USER',         env_secret('GMAIL_USER'));
+define('GMAIL_APP_PASSWORD', env_secret('GMAIL_APP_PASSWORD'));
+define('RESEND_API_KEY',     env_secret('RESEND_API_KEY'));
 define('MAIL_FROM_EMAIL',    GMAIL_USER);   // must match GMAIL_USER when using gmail provider
 define('MAIL_FROM_NAME',     SITE_NAME);
 
@@ -42,8 +54,8 @@ define('PASSWORD_RESET_EXPIRES', 3600);  // 1h
 define('MAX_LOGIN_ATTEMPTS', 5);
 define('LOCKOUT_MINUTES',    15);
 
-// Zeffy integration — set ZEFFY_API_KEY via env var or paste it in here.
+// Zeffy integration — set ZEFFY_API_KEY in config.local.php or an env var.
 // Get your key: Zeffy Dashboard → Settings → Organization → Integrations
 // API docs:      https://www.zeffy.com/api/docs  (must be logged in)
-define('ZEFFY_API_KEY',              getenv('ZEFFY_API_KEY') ?: '');
+define('ZEFFY_API_KEY',              env_secret('ZEFFY_API_KEY'));
 define('ZEFFY_MEMBERSHIP_FORM_SLUG', 'ottawa-tamil-sangams-annual-membership');

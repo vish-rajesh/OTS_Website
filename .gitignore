@@ -1,0 +1,7 @@
+config.local.php
+database/*.sqlite
+database/*.db
+database/mail_log/
+uploads/*/*
+!uploads/*/.gitkeep
+.DS_Store
