@@ -233,8 +233,6 @@ function getZeffy(): ZeffyAPI {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Webhook ingestion (Zapier → OTS)
-//
 //  Zeffy has no public API, so live membership data arrives by a Zapier Zap
 //  ("New Zeffy payment → POST to this webhook"). These helpers normalize the
 //  incoming payload, decide whether it's a membership purchase, and activate
@@ -516,4 +514,39 @@ function zeffyCsvRowToNorm(array $assoc): array {
     $norm = ZeffyAPI::normalizePayment($mapped);
     $norm['_raw'] = $assoc;
     return $norm;
+}
+
+/**
+ * Display fields for the admin purchases list, read from a stored payment row.
+ * CSV imports keep buyer name and "2x Members"-style details only in raw_data,
+ * so prefer those over the (often blank) ticket_type / quantity columns.
+ */
+function zeffyPurchaseDisplay(array $row): array {
+    $raw = json_decode($row['raw_data'] ?? '', true) ?: [];
+    $byKey = [];
+    foreach ($raw as $h => $v) {
+        $k = preg_replace('/[^a-z0-9]/', '', strtolower((string)$h));
+        if ($k !== '' && is_scalar($v)) $byKey[$k] = trim((string)$v);
+    }
+    $pick = function (array $cands) use ($byKey) {
+        foreach ($cands as $c) {
+            if (($byKey[$c] ?? '') !== '') return $byKey[$c];
+        }
+        return '';
+    };
+
+    $name    = trim($pick(['firstname', 'buyerfirstname']) . ' ' . $pick(['lastname', 'buyerlastname']));
+    $details = $pick(['details', 'tickettype', 'ticketname', 'ratename', 'rate']) ?: (string)($row['ticket_type'] ?? '');
+
+    // "1x Child, 2x Members" → 3 tickets
+    $qty = 0;
+    if (preg_match_all('/(\d+)\s*x\s/i', $details, $m)) $qty = array_sum(array_map('intval', $m[1]));
+    if ($qty < 1) $qty = max(1, (int)($row['quantity'] ?? 1));
+
+    return [
+        'buyer_name'  => $name,
+        'buyer_email' => $pick(['email', 'buyeremail']),
+        'details'     => $details,
+        'quantity'    => $qty,
+    ];
 }

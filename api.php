@@ -1420,6 +1420,54 @@ HTML);
             ]);
             break;
 
+        case 'zeffy_all_purchases':
+            // Every stored Zeffy purchase (tickets and memberships) for the admin
+            // list: ones linked to an account plus ones held until the buyer signs up.
+            requireRole('admin');
+            $db   = getDB();
+            $rows = [];
+
+            $linked = $db->query(
+                "SELECT p.*, u.first_name||' '||u.last_name AS account_name, u.email AS account_email
+                 FROM zeffy_purchases p JOIN users u ON p.user_id=u.id"
+            )->fetchAll();
+            foreach ($linked as $p) {
+                $d = zeffyPurchaseDisplay($p);
+                $rows[] = [
+                    'buyer_name'  => $d['buyer_name'] ?: trim($p['account_name']),
+                    'buyer_email' => $d['buyer_email'] ?: $p['account_email'],
+                    'event'       => $p['form_title'],
+                    'details'     => $d['details'],
+                    'quantity'    => $d['quantity'],
+                    'amount'      => (float)$p['amount'],
+                    'currency'    => $p['currency'],
+                    'status'      => $p['status'],
+                    'bought_at'   => $p['bought_at'],
+                    'has_account' => true,
+                ];
+            }
+
+            $pending = $db->query("SELECT * FROM zeffy_pending_payments")->fetchAll();
+            foreach ($pending as $p) {
+                $d = zeffyPurchaseDisplay($p);
+                $rows[] = [
+                    'buyer_name'  => $d['buyer_name'],
+                    'buyer_email' => $d['buyer_email'] ?: $p['email'],
+                    'event'       => $p['form_title'],
+                    'details'     => $d['details'],
+                    'quantity'    => $d['quantity'],
+                    'amount'      => (float)$p['amount'],
+                    'currency'    => $p['currency'],
+                    'status'      => $p['status'],
+                    'bought_at'   => $p['bought_at'],
+                    'has_account' => false,
+                ];
+            }
+
+            usort($rows, fn($a, $b) => strcmp((string)$b['bought_at'], (string)$a['bought_at']));
+            echo json_encode(['success' => true, 'purchases' => $rows]);
+            break;
+
         case 'zeffy_save_settings':
             requireMethod('POST');
             requireRole('admin');

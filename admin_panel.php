@@ -45,6 +45,7 @@ $user = requireRole('admin');
         <a href="#" class="sidebar-link" data-tab="memberships"><i class="bi bi-award"></i> Memberships</a>
         <a href="#" class="sidebar-link" data-tab="users"><i class="bi bi-people"></i> Users</a>
         <a href="#" class="sidebar-link" data-tab="tickets"><i class="bi bi-ticket-perforated"></i> Tickets</a>
+        <a href="#" class="sidebar-link" data-tab="zeffysales"><i class="bi bi-receipt"></i> Zeffy Sales</a>
       </nav>
       <div class="sidebar-footer">
         <a href="index.php" class="sidebar-link"><i class="bi bi-house"></i> View Site</a>
@@ -476,6 +477,60 @@ $user = requireRole('admin');
             </div>
           </div>
           <div id="ticketsTable">
+            <p class="loading-text">Loading…</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Zeffy Sales ────────────────────────────────────────────────────── -->
+      <section class="tab-panel" id="tab-zeffysales">
+        <div class="stats-row">
+          <div class="stat-card-panel"><i class="bi bi-receipt stat-icon"></i>
+            <div>
+              <p class="stat-num" id="zsStatOrders">—</p>
+              <p class="stat-label">Purchases</p>
+            </div>
+          </div>
+          <div class="stat-card-panel"><i class="bi bi-ticket-perforated stat-icon"></i>
+            <div>
+              <p class="stat-num" id="zsStatTickets">—</p>
+              <p class="stat-label">Tickets</p>
+            </div>
+          </div>
+          <div class="stat-card-panel"><i class="bi bi-cash-stack stat-icon"></i>
+            <div>
+              <p class="stat-num" id="zsStatRevenue">—</p>
+              <p class="stat-label">Revenue</p>
+            </div>
+          </div>
+          <div class="stat-card-panel"><i class="bi bi-person-x stat-icon"></i>
+            <div>
+              <p class="stat-num" id="zsStatNoAccount">—</p>
+              <p class="stat-label">No Site Account</p>
+            </div>
+          </div>
+        </div>
+        <div class="panel-card">
+          <div class="panel-card-header">
+            <h3>Zeffy Purchases</h3>
+            <div class="filter-bar">
+              <input type="text" id="zsSearch" placeholder="Search name or email…" style="width:220px" />
+              <select id="zsEventFilter" style="max-width:260px">
+                <option value="">All Events</option>
+              </select>
+              <select id="zsAccountFilter">
+                <option value="">All Buyers</option>
+                <option value="yes">Has Site Account</option>
+                <option value="no">No Site Account</option>
+              </select>
+              <button class="btn-outline btn-sm" id="zsExportBtn" type="button"><i class="bi bi-download"></i>
+                Download CSV</button>
+            </div>
+          </div>
+          <p class="section-hint">Purchases received from Zeffy through the Zapier sync or a CSV import
+            (Memberships → Zeffy). Totals follow the filters. Zeffy remains the official record — check it
+            for refunds and the very latest sales.</p>
+          <div id="zeffySalesTable" style="overflow-x:auto">
             <p class="loading-text">Loading…</p>
           </div>
         </div>
@@ -1124,6 +1179,7 @@ $user = requireRole('admin');
       },
       users: loadUsers,
       tickets: loadTickets,
+      zeffysales: loadZeffySales,
       sitecontent: loadSiteContent
     };
     loaders[tab]?.();
@@ -2755,6 +2811,93 @@ $user = requireRole('admin');
     }
     setTimeout(() => msg.style.display = 'none', 3000);
   }
+
+  // ── Zeffy Sales ───────────────────────────────────────────────────────────
+  let allZeffySales = [];
+  async function loadZeffySales() {
+    const d = await api('zeffy_all_purchases');
+    if (!d.success) {
+      document.getElementById('zeffySalesTable').innerHTML =
+        `<p class="empty-state">${esc(d.error || 'Could not load Zeffy purchases.')}</p>`;
+      return;
+    }
+    allZeffySales = d.purchases || [];
+    const sel = document.getElementById('zsEventFilter');
+    const current = sel.value;
+    const events = [...new Set(allZeffySales.map(p => p.event).filter(Boolean))].sort();
+    sel.innerHTML = '<option value="">All Events</option>' +
+      events.map(ev => `<option value="${esc(ev)}">${esc(ev)}</option>`).join('');
+    if (events.includes(current)) sel.value = current;
+    renderZeffySalesTable();
+  }
+
+  function filteredZeffySales() {
+    const search = (document.getElementById('zsSearch')?.value || '').toLowerCase();
+    const ev = document.getElementById('zsEventFilter')?.value || '';
+    const acct = document.getElementById('zsAccountFilter')?.value || '';
+    return allZeffySales.filter(p =>
+      (!search || ((p.buyer_name || '') + ' ' + (p.buyer_email || '')).toLowerCase().includes(search)) &&
+      (!ev || p.event === ev) &&
+      (!acct || (acct === 'yes') === !!p.has_account)
+    );
+  }
+
+  function renderZeffySalesTable() {
+    const rows = filteredZeffySales();
+    const money = n => '$' + n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    document.getElementById('zsStatOrders').textContent = rows.length;
+    document.getElementById('zsStatTickets').textContent = rows.reduce((s, p) => s + (p.quantity || 0), 0);
+    document.getElementById('zsStatRevenue').textContent = money(rows.reduce((s, p) => s + (p.amount || 0), 0));
+    document.getElementById('zsStatNoAccount').textContent = rows.filter(p => !p.has_account).length;
+
+    const el = document.getElementById('zeffySalesTable');
+    if (!rows.length) {
+      el.innerHTML = `<p class="empty-state">${allZeffySales.length ? 'No purchases match.' : 'No Zeffy purchases received yet.'}</p>`;
+      return;
+    }
+    el.innerHTML = `<table class="data-table"><thead><tr><th>Buyer</th><th>Event</th><th>Tickets</th><th>Qty</th><th>Amount</th><th>Date</th><th>Site Account</th></tr></thead>
+    <tbody>${rows.map(p => `<tr>
+      <td><strong>${esc(p.buyer_name || '—')}</strong><br><small>${esc(p.buyer_email)}</small></td>
+      <td>${esc(p.event)}</td>
+      <td>${esc(p.details || '—')}</td>
+      <td>${p.quantity}</td>
+      <td>${money(p.amount || 0)}</td>
+      <td style="white-space:nowrap">${esc(p.bought_at?.slice(0,10) || '—')}</td>
+      <td>${p.has_account
+        ? '<span class="status-badge status-confirmed">Linked</span>'
+        : '<span class="status-badge status-pending">No account</span>'}</td>
+    </tr>`).join('')}</tbody></table><p class="table-footer">${rows.length} purchase${rows.length!=1?'s':''}</p>`;
+  }
+  document.getElementById('zsSearch')?.addEventListener('input', renderZeffySalesTable);
+  document.getElementById('zsEventFilter')?.addEventListener('change', renderZeffySalesTable);
+  document.getElementById('zsAccountFilter')?.addEventListener('change', renderZeffySalesTable);
+
+  document.getElementById('zsExportBtn')?.addEventListener('click', () => {
+    const rows = filteredZeffySales();
+    if (!rows.length) return;
+    // Prefix formula-like values so spreadsheets don't execute them
+    const cell = v => {
+      let s = String(v ?? '');
+      if (/^[=+\-@]/.test(s)) s = "'" + s;
+      return '"' + s.replace(/"/g, '""') + '"';
+    };
+    const header = ['Date', 'Event', 'Buyer Name', 'Email', 'Tickets', 'Quantity', 'Amount', 'Currency', 'Status', 'Site Account'];
+    const lines = [header.map(cell).join(',')].concat(rows.map(p => [
+      p.bought_at?.slice(0,10) || '', p.event, p.buyer_name, p.buyer_email, p.details,
+      p.quantity, (p.amount || 0).toFixed(2), p.currency, p.status, p.has_account ? 'Yes' : 'No'
+    ].map(cell).join(',')));
+    const ev = document.getElementById('zsEventFilter')?.value || 'all-events';
+    const slug = ev.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'all-events';
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `zeffy-purchases-${slug}-${new Date().toISOString().slice(0,10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
 
   // ── Tickets ───────────────────────────────────────────────────────────────
   async function loadTickets() {
