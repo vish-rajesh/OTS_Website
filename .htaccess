@@ -1,6 +1,7 @@
-# Block web access to Git metadata and server-only files (the repo is deployed into public_html)
+# Block web access to Git metadata, server-only settings and database files
+# (the repo is deployed into public_html)
 RedirectMatch 404 /\.git
-<FilesMatch "^(config\.local.*\.php|\.gitignore|\.DS_Store)$">
+<FilesMatch "^(config\.local.*\.php|.*\.(sqlite|db)|\.gitignore|\.DS_Store)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
