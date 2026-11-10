@@ -18,7 +18,7 @@ $user = requireRole('admin');
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&display=swap"
     rel="stylesheet" />
-  <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet" />
 </head>
 
 <body class="panel-body">
@@ -38,16 +38,21 @@ $user = requireRole('admin');
       </div>
       <nav class="sidebar-nav">
         <a href="#" class="sidebar-link active" data-tab="overview"><i class="bi bi-grid-1x2"></i> Overview</a>
+
+        <p class="sidebar-group-label">Website</p>
+        <a href="#" class="sidebar-link" data-tab="slideshow"><i class="bi bi-house-door"></i> Home Page</a>
         <a href="#" class="sidebar-link" data-tab="events"><i class="bi bi-calendar-event"></i> Events</a>
         <a href="#" class="sidebar-link" data-tab="posts"><i class="bi bi-megaphone"></i> Posts</a>
-        <a href="#" class="sidebar-link" data-tab="committee"><i class="bi bi-people-fill"></i> Committee</a>
-        <a href="#" class="sidebar-link" data-tab="pricing"><i class="bi bi-currency-dollar"></i> Pricing</a>
-        <a href="#" class="sidebar-link" data-tab="slideshow"><i class="bi bi-images"></i> Slideshow</a>
-        <a href="#" class="sidebar-link" data-tab="vision"><i class="bi bi-stars"></i> Vision</a>
-        <a href="#" class="sidebar-link" data-tab="sitecontent"><i class="bi bi-file-text"></i> Site Content</a>
-        <a href="#" class="sidebar-link" data-tab="memberships"><i class="bi bi-award"></i> Memberships</a>
+        <a href="#" class="sidebar-link" data-tab="vision"><i class="bi bi-stars"></i> Vision Page</a>
+        <a href="#" class="sidebar-link" data-tab="committee"><i class="bi bi-people-fill"></i> Committee Page</a>
+        <a href="#" class="sidebar-link" data-tab="pricing"><i class="bi bi-currency-dollar"></i> Membership Page</a>
+        <a href="#" class="sidebar-link" data-tab="contact"><i class="bi bi-envelope"></i> Contact
+          <span class="sidebar-count" id="sidebarMsgCount" style="display:none"></span></a>
+
+        <p class="sidebar-group-label">People &amp; Sales</p>
         <a href="#" class="sidebar-link" data-tab="users"><i class="bi bi-people"></i> Users</a>
-        <a href="#" class="sidebar-link" data-tab="tickets"><i class="bi bi-ticket-perforated"></i> Tickets</a>
+        <a href="#" class="sidebar-link" data-tab="memberships"><i class="bi bi-award"></i> Memberships</a>
+        <a href="#" class="sidebar-link" data-tab="tickets"><i class="bi bi-ticket-perforated"></i> Site Tickets</a>
         <a href="#" class="sidebar-link" data-tab="zeffysales"><i class="bi bi-receipt"></i> Zeffy Sales</a>
       </nav>
       <div class="sidebar-footer">
@@ -127,8 +132,8 @@ $user = requireRole('admin');
                 Users</span></button>
             <button class="quick-btn" onclick="switchTab('tickets')"><i class="bi bi-ticket-perforated"></i><span>View
                 Tickets</span></button>
-            <button class="quick-btn" onclick="switchTab('sitecontent')"><i class="bi bi-pencil-square"></i><span>Edit
-                Site</span></button>
+            <button class="quick-btn" onclick="switchTab('contact')"><i class="bi bi-envelope"></i><span>Contact
+                Messages</span></button>
           </div>
         </div>
       </section>
@@ -174,6 +179,11 @@ $user = requireRole('admin');
             <p class="loading-text">Loading…</p>
           </div>
         </div>
+        <div class="panel-card" style="margin-top:20px">
+          <h3>Page Text</h3>
+          <p class="section-hint">Wording on the Committee page. Each box saves on its own.</p>
+          <div class="page-text-editors" data-page="committee"></div>
+        </div>
       </section>
 
       <!-- ── Pricing ──────────────────────────────────────────────────────────── -->
@@ -209,6 +219,11 @@ $user = requireRole('admin');
             <p class="loading-text">Loading…</p>
           </div>
         </div>
+        <div class="panel-card" style="margin-top:20px">
+          <h3>Page Text</h3>
+          <p class="section-hint">Wording on the Membership page, in the order it appears. Each box saves on its own.</p>
+          <div class="page-text-editors" data-page="membership"></div>
+        </div>
       </section>
 
       <!-- ── Slideshow ─────────────────────────────────────────────────────────── -->
@@ -227,6 +242,11 @@ $user = requireRole('admin');
             <p class="loading-text">Loading…</p>
           </div>
           <div id="slideshowMsg" class="panel-alert" style="display:none;margin-top:12px"></div>
+        </div>
+        <div class="panel-card" style="margin-top:20px">
+          <h3>Page Text</h3>
+          <p class="section-hint">The welcome section under the slideshow. Each box saves on its own.</p>
+          <div class="page-text-editors" data-page="home"></div>
         </div>
       </section>
 
@@ -252,24 +272,15 @@ $user = requireRole('admin');
             <p class="loading-text">Loading…</p>
           </div>
         </div>
+        <div class="panel-card" style="margin-top:20px">
+          <h3>Page Text</h3>
+          <p class="section-hint">Wording on the Vision page. Each box saves on its own.</p>
+          <div class="page-text-editors" data-page="vision"></div>
+        </div>
       </section>
 
-      <!-- ── Site Content ───────────────────────────────────────────────────── -->
-      <section class="tab-panel" id="tab-sitecontent">
-        <div class="panel-card" style="margin-bottom:20px">
-          <h3><i class="bi bi-envelope-at" style="color:var(--maroon)"></i> Contact Form Recipient</h3>
-          <p class="section-hint">Messages submitted via the "Send Us a Message" form on the Contact page will be
-            delivered to this address.</p>
-          <div class="form-group" style="margin-top:12px">
-            <label>Recipient Email Address</label>
-            <input type="email" id="contactRecipientEmail" placeholder="ottawatamilsangam@gmail.com"
-              style="max-width:360px" />
-          </div>
-          <button class="btn-primary" id="saveContactEmailBtn" style="margin-top:8px"><i class="bi bi-floppy"></i>
-            Save</button>
-          <div id="contactEmailMsg" class="panel-alert" style="display:none;margin-top:8px"></div>
-        </div>
-
+      <!-- ── Contact ──────────────────────────────────────────────────────── -->
+      <section class="tab-panel" id="tab-contact">
         <div class="panel-card" style="margin-bottom:20px">
           <div class="panel-card-header">
             <h3><i class="bi bi-inbox-fill" style="color:var(--maroon)"></i> Contact Messages
@@ -286,14 +297,24 @@ $user = requireRole('admin');
           </div>
         </div>
 
-        <div class="panel-card">
-          <h3>Site Content Editor</h3>
-          <p class="section-hint">Edit the text content of the live website. Changes appear immediately for all
-            visitors.</p>
-          <div id="siteContentSections">
-            <p class="loading-text">Loading…</p>
+        <div class="panel-card" style="margin-bottom:20px">
+          <h3><i class="bi bi-envelope-at" style="color:var(--maroon)"></i> Contact Form Recipient</h3>
+          <p class="section-hint">Messages submitted via the "Send Us a Message" form on the Contact page will be
+            delivered to this address.</p>
+          <div class="form-group" style="margin-top:12px">
+            <label>Recipient Email Address</label>
+            <input type="email" id="contactRecipientEmail" placeholder="ottawatamilsangam@gmail.com"
+              style="max-width:360px" />
           </div>
-          <div id="contentSaveMsg" class="panel-alert" style="display:none"></div>
+          <button class="btn-primary" id="saveContactEmailBtn" style="margin-top:8px"><i class="bi bi-floppy"></i>
+            Save</button>
+          <div id="contactEmailMsg" class="panel-alert" style="display:none;margin-top:8px"></div>
+        </div>
+
+        <div class="panel-card">
+          <h3>Page Text</h3>
+          <p class="section-hint">Wording on the Contact page. Each box saves on its own.</p>
+          <div class="page-text-editors" data-page="contact"></div>
         </div>
       </section>
 
@@ -1172,7 +1193,7 @@ $user = requireRole('admin');
 
   <div class="modal-backdrop" id="modalBackdrop"></div>
 
-  <script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.min.js"></script>
   <script>
   const API = 'api.php';
   let postQuill = null,
@@ -1201,26 +1222,46 @@ $user = requireRole('admin');
   }
 
   // ── Tab switching ─────────────────────────────────────────────────────────
+  // Old tab names from bookmarks or links still land somewhere sensible.
+  const TAB_ALIASES = {
+    sitecontent: 'slideshow',
+    home: 'slideshow'
+  };
+
   function switchTab(tab) {
+    tab = TAB_ALIASES[tab] || tab;
     document.querySelectorAll('.sidebar-link[data-tab]').forEach(l => l.classList.remove('active'));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
     document.querySelector(`.sidebar-link[data-tab="${tab}"]`)?.classList.add('active');
     document.getElementById('tab-' + tab)?.classList.add('active');
     const loaders = {
+      overview: loadOverview,
       events: loadEvents,
       posts: loadPosts,
-      committee: loadCommitteeMembers,
-      pricing: loadPricingTiers,
-      vision: loadVision,
-      slideshow: loadSlideshowPhotos,
+      committee: () => {
+        loadPageText('committee');
+        loadCommitteeMembers();
+      },
+      pricing: () => {
+        loadPageText('membership');
+        loadPricingTiers();
+      },
+      vision: () => {
+        loadPageText('vision');
+        loadVision();
+      },
+      slideshow: () => {
+        loadPageText('home');
+        loadSlideshowPhotos();
+      },
+      contact: loadContact,
       memberships: () => {
         loadMemberships();
         loadZeffySettings();
       },
       users: loadUsers,
       tickets: loadTickets,
-      zeffysales: loadZeffySales,
-      sitecontent: loadSiteContent
+      zeffysales: loadZeffySales
     };
     loaders[tab]?.();
   }
@@ -2431,113 +2472,105 @@ $user = requireRole('admin');
     setTimeout(() => msg.style.display = 'none', 4000);
   });
 
-  // ── Site Content ──────────────────────────────────────────────────────────
-  const CONTENT_SECTIONS = [{
-      group: '🏠 Home Page'
-    },
-    {
-      key: 'home_section_heading',
-      label: 'Section Heading (Tamil)',
-      icon: 'bi-type-h1'
-    },
-    {
-      key: 'home_welcome_tamil',
-      label: 'Welcome Text (Tamil)',
-      icon: 'bi-translate'
-    },
-    {
-      key: 'home_welcome_english',
-      label: 'Welcome Text (English)',
-      icon: 'bi-type'
-    },
-    {
-      group: '👁 Vision & Values'
-    },
-    {
-      key: 'vision_mission',
-      label: 'Our Mission',
-      icon: 'bi-bullseye'
-    },
-    {
-      key: 'vision_purpose',
-      label: 'Our Purpose & Activities',
-      icon: 'bi-heart'
-    },
-    {
-      key: 'vision_looking_forward',
-      label: 'Looking Forward',
-      icon: 'bi-compass'
-    },
-    {
-      group: '🤝 Membership'
-    },
-    {
-      key: 'membership_hero_subtitle',
-      label: 'Hero Subtitle',
-      icon: 'bi-type'
-    },
-    {
-      key: 'membership_benefits_intro',
-      label: 'Benefits Intro',
-      icon: 'bi-list-ul'
-    },
-    {
-      key: 'membership_benefit_events',
-      label: 'Benefit: Events',
-      icon: 'bi-ticket-perforated'
-    },
-    {
-      key: 'membership_benefit_movies',
-      label: 'Benefit: Movies',
-      icon: 'bi-film'
-    },
-    {
-      key: 'membership_benefit_voting',
-      label: 'Benefit: Voting Rights',
-      icon: 'bi-person-check'
-    },
-    {
-      key: 'membership_note',
-      label: 'Membership Note',
-      icon: 'bi-info-circle'
-    },
-    {
-      key: 'membership_pricing_intro',
-      label: 'Pricing Intro',
-      icon: 'bi-currency-dollar'
-    },
-    {
-      key: 'membership_cta_note',
-      label: 'Registration CTA Note',
-      icon: 'bi-arrow-right-circle'
-    },
-    {
-      group: '📞 Contact'
-    },
-    {
-      key: 'contact_hero_subtitle',
-      label: 'Hero Subtitle',
-      icon: 'bi-type'
-    },
-    {
-      key: 'contact_email_card',
-      label: 'Email Card Text',
-      icon: 'bi-envelope'
-    },
-    {
-      key: 'contact_social_card',
-      label: 'Social Media Card Text',
-      icon: 'bi-chat-dots'
-    },
-    {
-      group: '👥 Committee'
-    },
-    {
-      key: 'committee_intro',
-      label: 'Committee Page Intro',
-      icon: 'bi-people'
-    },
-  ];
+  // ── Page text editors ─────────────────────────────────────────────────────
+  // Each tab has a "Page Text" card holding the wording for that page only.
+  const PAGE_TEXT = {
+    home: [
+      { key: 'home_section_heading', label: 'Tamil heading above the welcome text', icon: 'bi-type-h1' },
+      { key: 'home_welcome_tamil', label: 'Welcome text (Tamil)', icon: 'bi-translate' },
+      { key: 'home_welcome_english', label: 'Welcome text (English)', icon: 'bi-type' },
+    ],
+    vision: [
+      { key: 'vision_mission', label: 'Our Mission', icon: 'bi-bullseye' },
+      { key: 'vision_purpose', label: 'Our Purpose', icon: 'bi-heart' },
+      { key: 'vision_looking_forward', label: 'Looking Forward', icon: 'bi-compass' },
+    ],
+    committee: [
+      { key: 'committee_intro', label: 'Intro under the page title', icon: 'bi-people' },
+    ],
+    membership: [
+      { key: 'membership_hero_subtitle', label: 'Subtitle under "Become a Member!"', icon: 'bi-type' },
+      { key: 'membership_benefits_intro', label: 'Intro above the benefit panels', icon: 'bi-list-ul' },
+      { key: 'membership_note', label: 'Note below the benefit panels', icon: 'bi-info-circle' },
+      { key: 'membership_pricing_intro', label: 'Intro above the membership fees', icon: 'bi-currency-dollar' },
+      { key: 'membership_cta_note', label: 'Note under the register button', icon: 'bi-arrow-right-circle' },
+    ],
+    contact: [
+      { key: 'contact_hero_subtitle', label: 'Subtitle under "Contact Us"', icon: 'bi-type' },
+      { key: 'contact_email_card', label: '"Email Us" card', icon: 'bi-envelope' },
+      { key: 'contact_social_card', label: '"Follow & Chat With Us" card', icon: 'bi-chat-dots' },
+    ],
+  };
+
+  // Builds the editors for one page (once), then fills them with the saved text.
+  async function loadPageText(page) {
+    const box = document.querySelector(`.page-text-editors[data-page="${page}"]`);
+    if (!box) return;
+    if (!box.dataset.ready) {
+      if (typeof Quill === 'undefined') {
+        box.innerHTML = '<p class="empty-state">The text editor could not load. Check your internet connection and refresh the page.</p>';
+        return;
+      }
+      box.innerHTML = PAGE_TEXT[page].map(s => `
+        <div class="content-section-editor">
+          <div class="editor-section-label">
+            <i class="bi ${s.icon}"></i> ${esc(s.label)}
+            <span class="editor-save-msg" data-key="${s.key}"></span>
+            <button class="btn-sm btn-outline save-section-btn" data-key="${s.key}">Save</button>
+          </div>
+          <div class="quill-container" data-key="${s.key}"></div>
+        </div>`).join('');
+      box.querySelectorAll('.quill-container').forEach(el => {
+        siteEditors[el.dataset.key] = new Quill(el, {
+          theme: 'snow',
+          modules: {
+            toolbar: [
+              ['bold', 'italic', 'underline'],
+              ['link'],
+              [{ list: 'ordered' }, { list: 'bullet' }],
+              ['clean']
+            ]
+          }
+        });
+      });
+      box.querySelectorAll('.save-section-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const key = btn.dataset.key;
+          const note = box.querySelector(`.editor-save-msg[data-key="${key}"]`);
+          btn.disabled = true;
+          btn.textContent = 'Saving…';
+          let r;
+          try {
+            r = await api('update_site_content', {
+              section_key: key,
+              content_html: siteEditors[key].root.innerHTML
+            });
+          } catch (e) {
+            r = { success: false, error: 'Could not reach the server.' };
+          }
+          note.className = 'editor-save-msg ' + (r.success ? 'ok' : 'err');
+          note.textContent = r.success ? 'Saved' : (r.error || 'Save failed');
+          btn.disabled = false;
+          btn.textContent = 'Save';
+          setTimeout(() => { note.textContent = ''; }, 3000);
+        });
+      });
+      box.dataset.ready = '1';
+    }
+    try {
+      const d = await api('get_site_content');
+      if (!d.success) throw new Error();
+      PAGE_TEXT[page].forEach(s => {
+        const html = d.content[s.key]?.content_html || '';
+        // setContents (unlike pasting) doesn't move the cursor, so the page doesn't jump
+        const q = siteEditors[s.key];
+        q.setContents(q.clipboard.convert(html), 'silent');
+      });
+    } catch (e) {
+      box.insertAdjacentHTML('afterbegin',
+        '<p class="panel-alert alert-error">Could not load the saved text. Refresh the page to try again.</p>');
+    }
+  }
   async function loadContactMessages() {
     const list = document.getElementById('contactMessagesList');
     const d = await api('get_contact_messages');
@@ -2547,11 +2580,15 @@ $user = requireRole('admin');
     }
 
     const badge = document.getElementById('contactMsgBadge');
+    const count = document.getElementById('sidebarMsgCount');
     if (d.unread > 0) {
       badge.style.display = 'inline-block';
       badge.textContent = d.unread + ' new';
+      count.style.display = 'inline-block';
+      count.textContent = d.unread;
     } else {
       badge.style.display = 'none';
+      count.style.display = 'none';
     }
 
     if (!d.messages.length) {
@@ -2590,66 +2627,14 @@ $user = requireRole('admin');
   }
   document.getElementById('refreshContactMsgs')?.addEventListener('click', loadContactMessages);
 
-  async function loadSiteContent() {
-    // Load contact recipient email
-    const cs = await api('get_contact_settings');
-    if (cs.success) document.getElementById('contactRecipientEmail').value = cs.contact_recipient_email || '';
+  async function loadContact() {
     loadContactMessages();
-
-    const d = await api('get_site_content');
-    const container = document.getElementById('siteContentSections');
-    if (!Object.keys(siteEditors).length) {
-      container.innerHTML = CONTENT_SECTIONS.map(s => {
-        if (s.group) return `<div class="content-group-header"><span>${s.group}</span></div>`;
-        return `<div class="content-section-editor">
-        <div class="editor-section-label">
-          <i class="bi ${s.icon}"></i> ${s.label}
-          <button class="btn-sm btn-outline save-section-btn" data-key="${s.key}">Save</button>
-        </div>
-        <div class="quill-container" data-key="${s.key}"></div>
-      </div>`;
-      }).join('');
-      document.querySelectorAll('#siteContentSections .quill-container').forEach(el => {
-        const key = el.dataset.key;
-        siteEditors[key] = new Quill(el, {
-          theme: 'snow',
-          modules: {
-            toolbar: [
-              ['bold', 'italic', 'underline'],
-              ['link'],
-              ['list', 'bullet'],
-              ['clean']
-            ]
-          }
-        });
-      });
-      document.querySelectorAll('#siteContentSections .save-section-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const key = btn.dataset.key;
-          const quill = siteEditors[key];
-          btn.disabled = true;
-          btn.textContent = 'Saving…';
-          const r = await api('update_site_content', {
-            section_key: key,
-            content_html: quill.root.innerHTML
-          });
-          const msg = document.getElementById('contentSaveMsg');
-          msg.className = r.success ? 'panel-alert alert-success' : 'panel-alert alert-error';
-          msg.textContent = r.success ? `✓ "${key}" saved!` : (r.error || 'Failed.');
-          msg.style.display = 'block';
-          btn.disabled = false;
-          btn.textContent = 'Save';
-          setTimeout(() => msg.style.display = 'none', 3000);
-        });
-      });
-    }
-    if (d.success) {
-      Object.entries(siteEditors).forEach(([key, quill]) => {
-        if (d.content[key]) quill.clipboard.dangerouslyPasteHTML(d.content[key].content_html || '');
-      });
-    }
+    loadPageText('contact');
+    try {
+      const cs = await api('get_contact_settings');
+      if (cs.success) document.getElementById('contactRecipientEmail').value = cs.contact_recipient_email || '';
+    } catch (e) {}
   }
-
   // ── Users ─────────────────────────────────────────────────────────────────
   async function loadUsers() {
     const d = await api('get_users');
@@ -3500,8 +3485,10 @@ $user = requireRole('admin');
     setupUploader('postUploadZone', 'postImageFile', 'postImagePreview', 'postPreviewImg', 'removePostImage',
       'postImagePath', 'posts');
     const initTab = new URLSearchParams(location.search).get('tab');
-    if (initTab && document.getElementById('tab-' + initTab)) switchTab(initTab);
+    const startTab = TAB_ALIASES[initTab] || initTab;
+    if (startTab && document.getElementById('tab-' + startTab)) switchTab(startTab);
     else loadOverview();
+    if (startTab !== 'contact') loadContactMessages(); // fills the unread count in the sidebar
     initPhotoModal();
   });
 

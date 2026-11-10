@@ -130,6 +130,26 @@ body.panel-body {
 .sidebar-link i { font-size: 1.05rem; width: 18px; text-align: center; }
 .sidebar-link.logout:hover { background: rgba(239,68,68,.12); color: #ef4444; }
 
+.sidebar-group-label {
+  margin: 16px 12px 6px;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--sidebar-text);
+  opacity: .6;
+}
+.sidebar-count {
+  margin-left: auto;
+  background: var(--sidebar-accent);
+  color: #1f2937;
+  font-size: .7rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 999px;
+}
+
 .sidebar-footer {
   padding: 12px;
   border-top: 1px solid var(--sidebar-border);
@@ -173,6 +193,8 @@ body.panel-body {
   .panel-layout.collapsed .sidebar-nav { padding: 10px; }
   .panel-layout.collapsed .sidebar-link { justify-content: center; gap: 0; font-size: 0; padding: 12px 0; }
   .panel-layout.collapsed .sidebar-link i { font-size: 1.25rem; width: auto; }
+  .panel-layout.collapsed .sidebar-group-label,
+  .panel-layout.collapsed .sidebar-count { display: none; }
 }
 
 /* ── Topbar ──────────────────────────────────────────────────────────────── */
@@ -642,7 +664,10 @@ body.panel-body {
   font-weight: 600;
   color: var(--text-secondary);
 }
-.editor-section-label .btn-sm { margin-left: auto; }
+.editor-section-label .editor-save-msg { margin-left: auto; font-size: .78rem; font-weight: 600; }
+.editor-section-label .editor-save-msg.ok { color: #166534; }
+.editor-section-label .editor-save-msg.err { color: #b91c1c; }
+.editor-section-label .btn-sm { margin-left: 8px; }
 .quill-container { background: #fff; }
 
 .content-group-header {

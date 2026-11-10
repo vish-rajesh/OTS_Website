@@ -25,7 +25,7 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
   <link rel="stylesheet" href="admin_styles.css"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet"/>
-  <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet"/>
+  <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet"/>
 </head>
 <body class="panel-body">
 
@@ -499,7 +499,7 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
 
 <div class="modal-backdrop" id="modalBackdrop"></div>
 
-<script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.min.js"></script>
 <script>
 const API = 'api.php';
 const canManageForms = <?= $canForms ? 'true' : 'false' ?>;
@@ -886,9 +886,6 @@ const CONTENT_SECTIONS = [
   { group: '🤝 Membership' },
   { key:'membership_hero_subtitle',  label:'Hero Subtitle',            icon:'bi-type' },
   { key:'membership_benefits_intro', label:'Benefits Intro',           icon:'bi-list-ul' },
-  { key:'membership_benefit_events', label:'Benefit: Events',         icon:'bi-ticket-perforated' },
-  { key:'membership_benefit_movies', label:'Benefit: Movies',         icon:'bi-film' },
-  { key:'membership_benefit_voting', label:'Benefit: Voting Rights',  icon:'bi-person-check' },
   { key:'membership_note',           label:'Membership Note',          icon:'bi-info-circle' },
   { key:'membership_pricing_intro',  label:'Pricing Intro',            icon:'bi-currency-dollar' },
   { key:'membership_cta_note',       label:'Registration CTA Note',    icon:'bi-arrow-right-circle' },
