@@ -367,3 +367,25 @@ function mailPasswordReset(string $to, string $name, string $token): bool {
 HTML);
     return sendMail($to, $name, $subject, $body);
 }
+
+/**
+ * Send an admin-created account invitation with a link to set a password.
+ */
+function mailInvite(string $to, string $name, string $access, string $token): bool {
+    $link    = SITE_URL . '/reset.php?token=' . urlencode($token);
+    $subject = "You've been given access to " . SITE_NAME;
+    $name    = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
+    $access  = htmlspecialchars($access, ENT_QUOTES, 'UTF-8');
+    $days    = (int)round(INVITE_EXPIRES / 86400);
+    $body    = mailBody('Account Invitation', <<<HTML
+      <h2>Welcome to the Ottawa Tamil Sangam team</h2>
+      <p>Hi {$name},</p>
+      <p>An Ottawa Tamil Sangam admin has set up an account for you on the website with <strong>{$access}</strong> access. Click the button below to choose your password and finish setting up your account.</p>
+      <p style="text-align:center">
+        <a href="{$link}" class="btn">Set Up My Account</a>
+      </p>
+      <p style="color:#6b7280;font-size:.85rem">This link expires in {$days} days. If you weren't expecting this, you can ignore this email.</p>
+      <p style="word-break:break-all;font-size:.8rem;color:#9ca3af">Or paste this link: {$link}</p>
+HTML);
+    return sendMail($to, $name, $subject, $body);
+}

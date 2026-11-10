@@ -319,6 +319,39 @@ $user = requireRole('admin');
           </div>
         </div>
 
+        <!-- Invite Someone -->
+        <div class="panel-card" style="margin-top:20px">
+          <h3><i class="bi bi-envelope-plus" style="color:var(--maroon)"></i> Invite Someone</h3>
+          <p class="section-hint">Give a coordinator, social media volunteer or another admin access to the dashboard.
+            They get an email with a link to set their own password (valid for 7 days). Pending invites show in the
+            table above, where you can resend them or cancel them with the delete button.</p>
+          <div id="inviteMsg" class="panel-alert" style="display:none"></div>
+          <div class="form-row">
+            <div class="form-group"><label>First Name <span class="required">*</span></label><input type="text"
+                id="invFirstName" /></div>
+            <div class="form-group"><label>Last Name</label><input type="text" id="invLastName" /></div>
+          </div>
+          <div class="form-group"><label>Email <span class="required">*</span></label><input type="email" id="invEmail"
+              placeholder="person@example.com" /></div>
+          <div class="form-group">
+            <label>Access <small style="color:#6b7280;font-weight:400">(select all that apply)</small></label>
+            <div class="role-checkbox-grid">
+              <label class="role-check-label"><input type="checkbox" name="invRoles" value="social_media" /> Social Media
+                Coordinator</label>
+              <label class="role-check-label"><input type="checkbox" name="invRoles" value="membership_coordinator" />
+                Membership Coordinator</label>
+              <label class="role-check-label"><input type="checkbox" name="invRoles" value="cultural_coordinator" />
+                Cultural Coordinator</label>
+              <label class="role-check-label"><input type="checkbox" name="invRoles" value="sports_coordinator" /> Sports
+                Coordinator</label>
+              <label class="role-check-label"><input type="checkbox" name="invRoles" value="coordinator" /> Coordinator
+                (General)</label>
+              <label class="role-check-label"><input type="checkbox" name="invRoles" value="admin" /> Admin</label>
+            </div>
+          </div>
+          <button class="btn-primary" id="sendInviteBtn"><i class="bi bi-send"></i> Send Invite</button>
+        </div>
+
         <!-- Role Assignment Search -->
         <div class="panel-card" style="margin-top:20px">
           <h3><i class="bi bi-person-gear" style="color:var(--maroon)"></i> Assign Role</h3>
@@ -2632,15 +2665,16 @@ $user = requireRole('admin');
     }
     el.innerHTML = `<table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Member #</th><th>Expiry</th><th>Joined</th><th>Actions</th></tr></thead>
     <tbody>${users.map(u => `<tr>
-      <td><strong>${esc(u.first_name+' '+u.last_name)}</strong></td>
+      <td><strong>${esc(u.first_name+' '+u.last_name)}</strong>${u.invite_pending==1?'<br><span class="status-badge status-pending" style="white-space:nowrap">Invite pending</span>':''}</td>
       <td>${esc(u.email)}</td>
       <td>${[u.role].concat(safeParseRoles(u.extra_roles)).map(r=>`<span class="role-badge role-${r.replace(/_/g,'-')}" style="font-size:.75rem;margin-right:2px">${{non_member:'Non-Member',member:'Member',social_media:'Social Media',membership_coordinator:'Membership Coord.',cultural_coordinator:'Cultural Coord.',sports_coordinator:'Sports Coord.',coordinator:'Coordinator',admin:'Admin'}[r]||r}</span>`).join('')}</td>
       <td>${esc(u.membership_number||'—')}</td>
       <td>${u.membership_expiry||'—'}</td>
       <td>${u.created_at?.slice(0,10)||'—'}</td>
       <td class="action-btns">
+        ${u.invite_pending==1?`<button class="btn-sm btn-outline" title="Resend invite" onclick="resendInvite(${u.id})"><i class="bi bi-send"></i></button>`:''}
         <button class="btn-sm btn-outline" onclick="editUser(${u.id})"><i class="bi bi-pencil"></i></button>
-        <button class="btn-sm btn-danger" onclick="deleteUser(${u.id})"><i class="bi bi-trash"></i></button>
+        <button class="btn-sm btn-danger" title="${u.invite_pending==1?'Cancel invite':'Delete user'}" onclick="deleteUser(${u.id})"><i class="bi bi-trash"></i></button>
       </td>
     </tr>`).join('')}</tbody></table><p class="table-footer">${users.length} user${users.length!=1?'s':''}</p>`;
   }
@@ -2706,6 +2740,47 @@ $user = requireRole('admin');
     btn.disabled = false;
     btn.textContent = 'Save User';
   });
+  // ── Invites ───────────────────────────────────────────────────────────────
+  document.getElementById('sendInviteBtn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('sendInviteBtn');
+    const msg = document.getElementById('inviteMsg');
+    const roles = [...document.querySelectorAll('input[name="invRoles"]:checked')].map(c => c.value);
+    btn.disabled = true;
+    btn.textContent = 'Sending…';
+    const d = await api('invite_user', {
+      email: document.getElementById('invEmail').value,
+      first_name: document.getElementById('invFirstName').value,
+      last_name: document.getElementById('invLastName').value,
+      roles
+    });
+    msg.style.display = 'block';
+    if (d.success) {
+      msg.className = d.emailed ? 'panel-alert alert-success' : 'panel-alert alert-error';
+      msg.textContent = d.emailed
+        ? '✓ Invite sent! The account shows as "Invite pending" until they set a password.'
+        : 'Account created, but the email could not be sent. Use the resend button in the table above.';
+      ['invEmail', 'invFirstName', 'invLastName'].forEach(id => document.getElementById(id).value = '');
+      document.querySelectorAll('input[name="invRoles"]').forEach(c => c.checked = false);
+      allUsers = [];
+      loadUsers();
+    } else {
+      msg.className = 'panel-alert alert-error';
+      msg.textContent = d.error || 'Could not send the invite.';
+    }
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-send"></i> Send Invite';
+  });
+
+  async function resendInvite(id) {
+    const u = allUsers.find(x => x.id == id);
+    if (!confirm(`Send a new invitation email to ${u ? u.email : 'this user'}? The previous link will stop working.`)) return;
+    const d = await api('resend_invite', {
+      id
+    });
+    if (d.success && d.emailed) alert('Invitation sent.');
+    else alert(d.error || 'The invitation email could not be sent. Please try again later.');
+  }
+
   async function deleteUser(id) {
     if (!confirm('Delete this user? This cannot be undone.')) return;
     const d = await api('delete_user', {

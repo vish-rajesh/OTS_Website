@@ -1221,9 +1221,68 @@ HTML);
             requireRole('admin');
             $db   = getDB();
             $rows = $db->query(
-                "SELECT id,email,first_name,last_name,role,extra_roles,membership_number,membership_expiry,membership_status,phone,created_at,email_verified,account_status FROM users ORDER BY created_at DESC"
+                "SELECT id,email,first_name,last_name,role,extra_roles,membership_number,membership_expiry,membership_status,phone,created_at,email_verified,account_status,invite_pending,invited_at FROM users ORDER BY created_at DESC"
             )->fetchAll();
             echo json_encode(['success' => true, 'users' => $rows]);
+            break;
+
+        case 'invite_user':
+            // Create a staff account and email the person a link to set their own password.
+            requireMethod('POST');
+            requireRole('admin');
+            $db    = getDB();
+            $email = strtolower(trim($input['email'] ?? ''));
+            $first = trim($input['first_name'] ?? '');
+            $last  = trim($input['last_name'] ?? '');
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { echo json_encode(['success'=>false,'error'=>'Enter a valid email address.']); break; }
+            if ($first === '') { echo json_encode(['success'=>false,'error'=>'First name is required.']); break; }
+
+            $labels = ['admin'=>'Admin','coordinator'=>'Coordinator','cultural_coordinator'=>'Cultural Coordinator',
+                       'sports_coordinator'=>'Sports Coordinator','membership_coordinator'=>'Membership Coordinator',
+                       'social_media'=>'Social Media'];
+            $roles = array_values(array_intersect(array_keys($labels), (array)($input['roles'] ?? [])));
+            if (!$roles) { echo json_encode(['success'=>false,'error'=>'Choose at least one type of access.']); break; }
+
+            $exists = $db->prepare("SELECT id FROM users WHERE lower(email)=? LIMIT 1");
+            $exists->execute([$email]);
+            if ($exists->fetch()) { echo json_encode(['success'=>false,'error'=>'That email already has an account. Use Assign Role below to give it access instead.']); break; }
+
+            // $roles is already in privilege order (admin first), so [0] is the primary role
+            $token   = bin2hex(random_bytes(32));
+            $expires = date('Y-m-d H:i:s', time() + INVITE_EXPIRES);
+            $db->prepare(
+                "INSERT INTO users (email,password,first_name,last_name,role,extra_roles,email_verified,account_status,
+                                    invite_pending,invited_at,reset_token,reset_expires)
+                 VALUES (?,?,?,?,?,?,1,'active',1,CURRENT_TIMESTAMP,?,?)"
+            )->execute([
+                $email, password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT), $first, $last,
+                $roles[0], json_encode(array_slice($roles, 1)), $token, $expires,
+            ]);
+
+            $access = implode(', ', array_map(fn($r) => $labels[$r], $roles));
+            $sent   = mailInvite($email, $first, $access, $token);
+            echo json_encode(['success' => true, 'emailed' => $sent]);
+            break;
+
+        case 'resend_invite':
+            requireMethod('POST');
+            requireRole('admin');
+            $db   = getDB();
+            $stmt = $db->prepare("SELECT id,email,first_name,role,extra_roles FROM users WHERE id=? AND invite_pending=1 LIMIT 1");
+            $stmt->execute([(int)($input['id'] ?? 0)]);
+            $u = $stmt->fetch();
+            if (!$u) { echo json_encode(['success'=>false,'error'=>'No pending invite for that user.']); break; }
+
+            $token = bin2hex(random_bytes(32));
+            $db->prepare("UPDATE users SET reset_token=?, reset_expires=?, invited_at=CURRENT_TIMESTAMP WHERE id=?")
+               ->execute([$token, date('Y-m-d H:i:s', time() + INVITE_EXPIRES), $u['id']]);
+
+            $labels = ['admin'=>'Admin','coordinator'=>'Coordinator','cultural_coordinator'=>'Cultural Coordinator',
+                       'sports_coordinator'=>'Sports Coordinator','membership_coordinator'=>'Membership Coordinator',
+                       'social_media'=>'Social Media','member'=>'Member','non_member'=>'Non-Member'];
+            $roles  = array_merge([$u['role']], json_decode($u['extra_roles'] ?: '[]', true) ?: []);
+            $access = implode(', ', array_map(fn($r) => $labels[$r] ?? $r, $roles));
+            echo json_encode(['success' => true, 'emailed' => mailInvite($u['email'], $u['first_name'], $access, $token)]);
             break;
 
         case 'search_user_by_email':

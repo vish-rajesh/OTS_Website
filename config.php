@@ -49,6 +49,7 @@ define('MAIL_FROM_NAME',     SITE_NAME);
 define('EMAIL_VERIFY_REQUIRED', true);
 define('EMAIL_VERIFY_EXPIRES',   86400); // 24h
 define('PASSWORD_RESET_EXPIRES', 3600);  // 1h
+define('INVITE_EXPIRES',         604800); // 7 days — admin-sent account invitations
 
 // Security
 define('MAX_LOGIN_ATTEMPTS', 5);

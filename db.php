@@ -310,6 +310,9 @@ function _initSchema(PDO $db): void {
         'zeffy_email'          => "ALTER TABLE users ADD COLUMN zeffy_email TEXT",
         'zeffy_synced_at'      => "ALTER TABLE users ADD COLUMN zeffy_synced_at DATETIME",
         'zeffy_verified'       => "ALTER TABLE users ADD COLUMN zeffy_verified INTEGER NOT NULL DEFAULT 0",
+        // Admin-sent invitations: pending until the invitee sets their password
+        'invite_pending'       => 'ALTER TABLE users ADD COLUMN invite_pending INTEGER NOT NULL DEFAULT 0',
+        'invited_at'           => 'ALTER TABLE users ADD COLUMN invited_at DATETIME',
     ];
     foreach ($newUserCols as $col => $sql) {
         try { $db->exec($sql); } catch (PDOException) { /* column already exists */ }
@@ -333,7 +336,7 @@ function _seedDefaults(PDO $db): void {
         $hash = password_hash($initial, PASSWORD_DEFAULT);
         $db->prepare("INSERT INTO users (email,password,first_name,last_name,role,membership_number,membership_status,email_verified)
                       VALUES (?,?,?,?,'admin','OTS-ADMIN','active',1)")
-           ->execute(['admin@ottawatamilsangam.ca', $hash, 'Admin', 'OTS']);
+           ->execute([env_secret('ADMIN_EMAIL', 'ottawatamilsangam@gmail.com'), $hash, 'Admin', 'OTS']);
     } else {
         $db->exec("UPDATE users SET email_verified=1 WHERE role='admin' AND (email_verified IS NULL OR email_verified=0)");
         $db->exec("UPDATE users SET membership_status='active' WHERE role='admin' AND (membership_status IS NULL OR membership_status='none')");

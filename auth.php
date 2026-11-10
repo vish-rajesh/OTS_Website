@@ -339,7 +339,8 @@ function authResetPassword(string $token, string $password): array {
     }
 
     $hash = password_hash($password, PASSWORD_DEFAULT);
-    $db->prepare("UPDATE users SET password=?, reset_token=NULL, reset_expires=NULL, login_attempts=0, locked_until=NULL WHERE id=?")
+    // Also completes an admin invitation: the invite link is a reset link with a longer expiry
+    $db->prepare("UPDATE users SET password=?, reset_token=NULL, reset_expires=NULL, login_attempts=0, locked_until=NULL, invite_pending=0, email_verified=1 WHERE id=?")
        ->execute([$hash, $user['id']]);
 
     return ['success' => true, 'message' => 'Password updated successfully. You can now log in.'];

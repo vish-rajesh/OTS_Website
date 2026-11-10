@@ -8,16 +8,18 @@ require_once __DIR__ . '/auth.php';
 ots_session();
 
 $token   = trim($_GET['token'] ?? '');
-$valid   = false;
-$expired = false;
+$valid    = false;
+$expired  = false;
+$isInvite = false; // admin-sent invitation rather than a forgotten password
 
 if ($token) {
     // Validate token without consuming it
     $db   = getDB();
-    $stmt = $db->prepare("SELECT id, reset_expires FROM users WHERE reset_token=? LIMIT 1");
+    $stmt = $db->prepare("SELECT id, reset_expires, invite_pending FROM users WHERE reset_token=? LIMIT 1");
     $stmt->execute([$token]);
     $row = $stmt->fetch();
     if ($row) {
+        $isInvite = !empty($row['invite_pending']);
         if ($row['reset_expires'] && strtotime($row['reset_expires']) > time()) {
             $valid = true;
         } else {
@@ -32,7 +34,7 @@ include_once 'header.php';
 <main>
   <section class="page-hero" style="background-image:linear-gradient(rgba(107,15,26,.72),rgba(107,15,26,.72)),url('assets/OTS_pics/494413252_1234216415380645_7752173219688425099_n.jpg')">
     <div class="container">
-      <h1>Reset Password</h1>
+      <h1><?= $isInvite ? 'Set Up Your Account' : 'Reset Password' ?></h1>
     </div>
   </section>
 
@@ -42,8 +44,13 @@ include_once 'header.php';
     <!-- ── Valid token: show form ── -->
     <div class="reset-card">
       <div class="reset-icon"><i class="bi bi-shield-lock"></i></div>
+      <?php if ($isInvite): ?>
+      <h2>Choose Your Password</h2>
+      <p>Welcome! Choose a password to finish setting up your Ottawa Tamil Sangam account.</p>
+      <?php else: ?>
       <h2>Choose a New Password</h2>
       <p>Enter and confirm your new password below.</p>
+      <?php endif; ?>
 
       <div id="resetMsg" class="reset-alert" style="display:none"></div>
 
@@ -63,7 +70,7 @@ include_once 'header.php';
         </div>
       </div>
 
-      <button id="resetSubmitBtn" class="btn-reset-primary" style="margin-top:20px">Update Password</button>
+      <button id="resetSubmitBtn" class="btn-reset-primary" style="margin-top:20px"><?= $isInvite ? 'Set Password' : 'Update Password' ?></button>
     </div>
 
     <?php elseif ($expired): ?>
@@ -71,8 +78,13 @@ include_once 'header.php';
     <div class="reset-card reset-error-card">
       <div class="reset-icon" style="color:var(--gold,#d4a73a)"><i class="bi bi-clock-history"></i></div>
       <h2>Link Expired</h2>
+      <?php if ($isInvite): ?>
+      <p>This invitation link has expired. Invitation links are valid for 7 days.</p>
+      <p>Ask an Ottawa Tamil Sangam admin to resend your invitation, or request a password link below.</p>
+      <?php else: ?>
       <p>This password reset link has expired. Reset links are valid for 1 hour.</p>
       <p>Please request a new one below.</p>
+      <?php endif; ?>
       <a href="index.php?forgot=1" class="btn-reset-primary">Request New Link</a>
     </div>
 
@@ -195,14 +207,14 @@ document.getElementById('resetSubmitBtn')?.addEventListener('click', async funct
       msg.className = 'reset-alert error';
       msg.textContent = d.error || 'Failed to update password. Please try again.';
       this.disabled = false;
-      this.textContent = 'Update Password';
+      this.textContent = <?= json_encode($isInvite ? 'Set Password' : 'Update Password') ?>;
     }
   } catch (e) {
     msg.style.display = 'block';
     msg.className = 'reset-alert error';
     msg.textContent = 'Network error. Please try again.';
     this.disabled = false;
-    this.textContent = 'Update Password';
+    this.textContent = <?= json_encode($isInvite ? 'Set Password' : 'Update Password') ?>;
   }
 });
 </script>
