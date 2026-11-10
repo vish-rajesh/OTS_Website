@@ -22,7 +22,7 @@ $coreValues  = $db->query("SELECT * FROM vision_core_values ORDER BY display_ord
       <div class="content-edit-bar">
         <i class="bi bi-pencil-square"></i>
         <span>Mission text is editable.</span>
-        <a href="<?= isAdmin($currentUser) ? 'admin_panel.php' : 'coordinator_panel.php' ?>?tab=sitecontent" class="btn-edit-content">Edit Content →</a>
+        <a href="<?= isAdmin($currentUser) ? 'admin_panel.php?tab=vision' : 'coordinator_panel.php?tab=sitecontent' ?>" class="btn-edit-content">Edit Content →</a>
       </div>
       <?php endif; ?>
     </div>
@@ -44,18 +44,6 @@ $coreValues  = $db->query("SELECT * FROM vision_core_values ORDER BY display_ord
     <?php endif; ?>
 
     <div class="section-divider-otsb4" aria-hidden="true"></div>
-
-    <div class="vision-section fade-in">
-      <h2><i class="bi bi-heart-fill"></i> Our Purpose</h2>
-      <?= getSiteContent('vision_purpose') ?>
-      <?php if (canEditContent($currentUser)): ?>
-      <div class="content-edit-bar">
-        <i class="bi bi-pencil-square"></i>
-        <span>Purpose text is editable.</span>
-        <a href="<?= isAdmin($currentUser) ? 'admin_panel.php' : 'coordinator_panel.php' ?>?tab=sitecontent" class="btn-edit-content">Edit Content →</a>
-      </div>
-      <?php endif; ?>
-    </div>
 
     <div class="vision-section fade-in">
       <h2><i class="bi bi-star-fill"></i> Our Core Values</h2>
@@ -85,7 +73,7 @@ $coreValues  = $db->query("SELECT * FROM vision_core_values ORDER BY display_ord
       <div class="content-edit-bar">
         <i class="bi bi-pencil-square"></i>
         <span>This section is editable.</span>
-        <a href="<?= isAdmin($currentUser) ? 'admin_panel.php' : 'coordinator_panel.php' ?>?tab=sitecontent" class="btn-edit-content">Edit Content →</a>
+        <a href="<?= isAdmin($currentUser) ? 'admin_panel.php?tab=vision' : 'coordinator_panel.php?tab=sitecontent' ?>" class="btn-edit-content">Edit Content →</a>
       </div>
       <?php endif; ?>
     </div>

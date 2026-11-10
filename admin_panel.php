@@ -2482,7 +2482,6 @@ $user = requireRole('admin');
     ],
     vision: [
       { key: 'vision_mission', label: 'Our Mission', icon: 'bi-bullseye' },
-      { key: 'vision_purpose', label: 'Our Purpose', icon: 'bi-heart' },
       { key: 'vision_looking_forward', label: 'Looking Forward', icon: 'bi-compass' },
     ],
     committee: [

@@ -31,7 +31,7 @@ include_once "header.php";
           <div class="content-edit-bar">
             <i class="bi bi-pencil-square"></i>
             <span>Contact info text is editable.</span>
-            <a href="<?= isAdmin($currentUser) ? 'admin_panel.php' : 'coordinator_panel.php' ?>?tab=sitecontent" class="btn-edit-content">Edit Content →</a>
+            <a href="<?= isAdmin($currentUser) ? 'admin_panel.php?tab=contact' : 'coordinator_panel.php?tab=sitecontent' ?>" class="btn-edit-content">Edit Content →</a>
           </div>
           <?php endif; ?>
         </div>

@@ -881,7 +881,6 @@ const CONTENT_SECTIONS = [
   { key:'home_welcome_english', label:'Welcome Text (English)',    icon:'bi-type' },
   { group: '👁 Vision & Values' },
   { key:'vision_mission',        label:'Our Mission',              icon:'bi-bullseye' },
-  { key:'vision_purpose',        label:'Our Purpose & Activities', icon:'bi-heart' },
   { key:'vision_looking_forward',label:'Looking Forward',          icon:'bi-compass' },
   { group: '🤝 Membership' },
   { key:'membership_hero_subtitle',  label:'Hero Subtitle',            icon:'bi-type' },
