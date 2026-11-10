@@ -1360,6 +1360,7 @@ HTML);
             if ($uid === (int)$me['id']) { echo json_encode(['success'=>false,'error'=>'Cannot delete yourself']); break; }
             $db = getDB();
             $db->prepare("DELETE FROM tickets WHERE user_id=?")->execute([$uid]);
+            zeffyReleasePurchases($db, $uid); // otherwise they'd cascade-delete with the account
             $db->prepare("DELETE FROM users WHERE id=?")->execute([$uid]);
             echo json_encode(['success' => true]);
             break;
@@ -1400,15 +1401,11 @@ HTML);
             $user = requireLogin();
             $db   = getDB();
 
-            $altEmail = trim($input['zeffy_email'] ?? '');
-            if ($altEmail !== '') {
-                if (!filter_var($altEmail, FILTER_VALIDATE_EMAIL)) {
-                    echo json_encode(['success' => false, 'error' => 'Please enter a valid email address.']);
-                    break;
-                }
-                if (strtolower($altEmail) !== strtolower($user['email'])) {
-                    $db->prepare("UPDATE users SET zeffy_email=? WHERE id=?")->execute([$altEmail, $user['id']]);
-                }
+            // A different Zeffy email must be confirmed from its own inbox first.
+            $altEmail = strtolower(trim($input['zeffy_email'] ?? ''));
+            if ($altEmail !== '' && $altEmail !== strtolower($user['email'])) {
+                $link = zeffyRequestEmailLink($db, $user, $altEmail);
+                if (empty($link['already'])) { echo json_encode($link); break; }
             }
 
             $applied = zeffyReconcilePending($db, (int)$user['id']);
@@ -1440,12 +1437,6 @@ HTML);
             $user = requireLogin();
             $db   = getDB();
 
-            $altEmail = trim($input['zeffy_email'] ?? '');
-            if ($altEmail !== '' && filter_var($altEmail, FILTER_VALIDATE_EMAIL)
-                && strtolower($altEmail) !== strtolower($user['email'])) {
-                $db->prepare("UPDATE users SET zeffy_email=? WHERE id=?")->execute([$altEmail, $user['id']]);
-            }
-
             zeffyReconcilePending($db, (int)$user['id']);
 
             // Always stamp the sync time on every click, even if nothing changed.
@@ -1454,7 +1445,7 @@ HTML);
 
             $stmt = $db->prepare("SELECT * FROM zeffy_purchases WHERE user_id=? ORDER BY bought_at DESC");
             $stmt->execute([$user['id']]);
-            $purchases = $stmt->fetchAll();
+            $purchases = zeffyPurchasesForMember($stmt->fetchAll());
             echo json_encode(['success' => true, 'purchases' => $purchases, 'count' => count($purchases), 'synced_at' => $syncedAt]);
             break;
 
@@ -1464,10 +1455,9 @@ HTML);
             $db   = getDB();
             $stmt = $db->prepare("SELECT * FROM zeffy_purchases WHERE user_id=? ORDER BY bought_at DESC");
             $stmt->execute([$user['id']]);
-            $rows = $stmt->fetchAll();
+            $rows = zeffyPurchasesForMember($stmt->fetchAll());
 
-            $userRow = $db->prepare("SELECT zeffy_synced_at, zeffy_email FROM users WHERE id=?")->execute([$user['id']]) ? null : null;
-            $ur2 = $db->prepare("SELECT zeffy_synced_at, zeffy_email FROM users WHERE id=?");
+            $ur2 = $db->prepare("SELECT zeffy_synced_at, zeffy_email, zeffy_email_pending FROM users WHERE id=?");
             $ur2->execute([$user['id']]);
             $uInfo = $ur2->fetch();
 
@@ -1476,6 +1466,7 @@ HTML);
                 'purchases' => $rows,
                 'synced_at' => $uInfo['zeffy_synced_at'] ?? null,
                 'zeffy_email' => $uInfo['zeffy_email'] ?? null,
+                'zeffy_email_pending' => $uInfo['zeffy_email_pending'] ?? null,
             ]);
             break;
 
@@ -1647,14 +1638,19 @@ HTML);
 
         case 'zeffy_update_user_email':
             requireMethod('POST');
-            $user  = requireLogin();
-            $email = trim($input['zeffy_email'] ?? '');
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                echo json_encode(['success' => false, 'error' => 'Invalid email address.']);
-                break;
-            }
-            $db = getDB();
-            $db->prepare("UPDATE users SET zeffy_email=? WHERE id=?")->execute([$email, $user['id']]);
+            $user = requireLogin();
+            echo json_encode(zeffyRequestEmailLink(getDB(), $user, (string)($input['zeffy_email'] ?? '')));
+            break;
+
+        case 'zeffy_confirm_email':
+            // Public: the token itself proves the visitor received the email.
+            requireMethod('POST');
+            echo json_encode(zeffyConfirmEmailLink(getDB(), trim((string)($input['token'] ?? ''))));
+            break;
+
+        case 'zeffy_cancel_email':
+            requireMethod('POST');
+            zeffyCancelEmailLink(getDB(), trim((string)($input['token'] ?? '')));
             echo json_encode(['success' => true]);
             break;
 

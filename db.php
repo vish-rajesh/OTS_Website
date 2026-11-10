@@ -318,6 +318,16 @@ function _initSchema(PDO $db): void {
         try { $db->exec($sql); } catch (PDOException) { /* column already exists */ }
     }
 
+    // Linking a second (Zeffy) email now needs the owner to confirm it by email.
+    // Addresses saved before that check existed were never proven, so clear them
+    // once, at the moment the confirmation columns are first added.
+    try {
+        $db->exec("ALTER TABLE users ADD COLUMN zeffy_email_token TEXT");
+        $db->exec("UPDATE users SET zeffy_email=NULL");
+    } catch (PDOException) {}
+    try { $db->exec("ALTER TABLE users ADD COLUMN zeffy_email_pending TEXT"); } catch (PDOException) {}
+    try { $db->exec("ALTER TABLE users ADD COLUMN zeffy_email_expires DATETIME"); } catch (PDOException) {}
+
     // account_status: 'active' | 'inactive' — soft-removal flag (no hard deletes)
     try { $db->exec("ALTER TABLE users ADD COLUMN account_status TEXT NOT NULL DEFAULT 'active'"); } catch (PDOException) {}
     // extra_roles: JSON array of additional roles beyond the primary role column

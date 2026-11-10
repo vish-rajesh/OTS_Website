@@ -152,10 +152,12 @@ $isMember = isActiveMember($user);
         </div>
         <div id="zeffySyncInfo" style="display:none" class="zeffy-sync-info"></div>
         <div id="zeffyEmailNote" style="display:none" class="zeffy-email-note">
-          <p><i class="bi bi-info-circle"></i> Using a different email on Zeffy?
+          <p><i class="bi bi-info-circle"></i> Used a different email on Zeffy?
             <input type="email" id="zeffyAltEmail" placeholder="your@zeffy-email.com" style="margin:0 8px;padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.85rem"/>
-            <button class="btn-sm btn-outline" id="saveZeffyEmail">Update</button>
+            <button class="btn-sm btn-outline" id="saveZeffyEmail">Send confirmation link</button>
           </p>
+          <p style="font-size:.8rem;color:#6b7280;margin-top:4px">We'll email that address a link. Its purchases are added once you confirm from that inbox.</p>
+          <p id="zeffyLinkStatus" style="font-size:.85rem;margin-top:6px;display:none"></p>
         </div>
         <div id="zeffySyncMsg" class="panel-alert" style="display:none;margin-bottom:12px"></div>
         <div id="allTickets"><p class="loading-text">Loading…</p></div>
@@ -185,6 +187,7 @@ $isMember = isActiveMember($user);
 const API = 'api.php';
 const USER_IS_MEMBER = <?= $isMember ? 'true' : 'false' ?>;
 let allTicketsData  = [];
+let siteTicketsData = []; // registered with the site's own "Register" button
 let allEventsData   = [];
 let membershipData  = null;
 
@@ -227,16 +230,7 @@ async function loadOverview() {
     if (!recent.length) {
       el.innerHTML = '<p class="empty-state">No Zeffy purchases synced yet. Go to <strong>My Tickets</strong> → <em>Sync from Zeffy</em>.</p>';
     } else {
-      el.innerHTML = `<table class="data-table"><thead><tr><th>Event / Form</th><th>Ticket Type</th><th>Qty</th><th>Amount</th><th>Date</th></tr></thead>
-        <tbody>${recent.map(t => `
-          <tr>
-            <td>${esc(t.form_title)}</td>
-            <td>${esc(t.ticket_type||'General')}</td>
-            <td>${t.quantity}</td>
-            <td>${t.currency} $${parseFloat(t.amount||0).toFixed(2)}</td>
-            <td>${t.bought_at ? t.bought_at.slice(0,10) : '-'}</td>
-          </tr>`).join('')}
-        </tbody></table>`;
+      el.innerHTML = zeffyPurchasesTable(recent);
     }
     // Load membership plan name
     const md = await api('get_my_membership');
@@ -246,16 +240,20 @@ async function loadOverview() {
       document.getElementById('stat-plan').textContent = 'Active';
     }
   } else {
-    // Non-members: pull from site tickets table
-    const d = await api('get_my_tickets');
-    if (d.success) {
-      allTicketsData = d.tickets || [];
-      document.getElementById('stat-tickets').textContent = allTicketsData.length;
-      document.getElementById('stat-events').textContent  = allTicketsData.length;
-    }
+    // Non-members: Zeffy event tickets plus any registered on this site
+    const [zd, d] = await Promise.all([api('zeffy_get_tickets'), api('get_my_tickets')]);
+    const zeffy = zd.success ? (zd.purchases || []) : [];
+    allTicketsData = d.success ? (d.tickets || []) : [];
+    document.getElementById('stat-tickets').textContent = zeffy.length + allTicketsData.length;
+    document.getElementById('stat-events').textContent  = zeffy.length + allTicketsData.length;
     document.getElementById('stat-plan').textContent = 'None';
     const recent = allTicketsData.slice(0, 5);
-    if (!recent.length) {
+    if (zeffy.length) {
+      el.innerHTML = zeffyPurchasesTable(zeffy.slice(0, 5)) + `
+        <div style="margin-top:16px;padding:16px;background:#fefce8;border:1.5px dashed #d4a73a;border-radius:10px">
+          <p style="margin:0;font-size:.9rem;color:#92400e"><i class="bi bi-award"></i> <strong>Become a member</strong> to unlock discounted ticket prices and exclusive events. <a href="membership.php" style="color:#92400e;font-weight:600;text-decoration:underline">Learn more →</a></p>
+        </div>`;
+    } else if (!recent.length) {
       el.innerHTML = `<p class="empty-state">No tickets yet. <a href="events.php" style="color:var(--gold,#d4a73a);font-weight:600">Browse events</a> to get started.</p>
         <div style="margin-top:16px;padding:16px;background:#fefce8;border:1.5px dashed #d4a73a;border-radius:10px">
           <p style="margin:0;font-size:.9rem;color:#92400e"><i class="bi bi-award"></i> <strong>Become a member</strong> to unlock discounted ticket prices and exclusive events. <a href="membership.php" style="color:#92400e;font-weight:600;text-decoration:underline">Learn more →</a></p>
@@ -276,31 +274,10 @@ async function loadOverview() {
 }
 
 async function loadTickets() {
-  if (!USER_IS_MEMBER) {
-    // Non-members see regular site tickets
-    const d = await api('get_my_tickets');
-    const el = document.getElementById('allTickets');
-    const tickets = d.tickets || [];
-    if (!tickets.length) {
-      el.innerHTML = `<p class="empty-state">No tickets yet. <a href="events.php" style="color:var(--gold,#d4a73a);font-weight:600">Browse events</a> to purchase tickets at non-member prices.</p>`;
-    } else {
-      el.innerHTML = `<table class="data-table"><thead><tr><th>Event</th><th>Type</th><th>Qty</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
-        <tbody>${tickets.map(t => `
-          <tr>
-            <td><strong>${esc(t.title||'Event')}</strong>${t.event_date?`<br><small>${t.event_date}</small>`:''}</td>
-            <td>${esc(t.ticket_type||'Regular')}</td>
-            <td>${t.quantity||1}</td>
-            <td>$${parseFloat(t.total_price||0).toFixed(2)}</td>
-            <td><span class="status-badge status-${(t.status||'active').toLowerCase()}">${t.status||'active'}</span></td>
-            <td>${t.purchase_date ? t.purchase_date.slice(0,10) : '-'}</td>
-          </tr>`).join('')}
-        </tbody></table>`;
-    }
-    return;
-  }
-
-  // Members: pull from Zeffy cache
-  const d = await api('zeffy_get_tickets');
+  // Everyone sees their Zeffy purchases; tickets registered with the site's own
+  // button are listed underneath.
+  const [d, site] = await Promise.all([api('zeffy_get_tickets'), api('get_my_tickets')]);
+  siteTicketsData = site.tickets || [];
   if (!d.success) {
     document.getElementById('allTickets').innerHTML = '<p class="empty-state">Could not load tickets. Try syncing from Zeffy.</p>';
     showZeffySyncHint();
@@ -312,9 +289,22 @@ async function loadTickets() {
     syncEl.innerHTML = `<i class="bi bi-clock"></i> Last synced: ${new Date(d.synced_at.replace(' ', 'T')).toLocaleString()}`;
   }
   document.getElementById('zeffyEmailNote').style.display = 'block';
-  if (d.zeffy_email) document.getElementById('zeffyAltEmail').value = d.zeffy_email;
+  zeffyLinked = d.zeffy_email || null;
+  showZeffyLinkStatus(zeffyLinked, d.zeffy_email_pending);
 
   renderZeffyTickets(d.purchases || []);
+}
+
+let zeffyLinked = null; // confirmed second email, if any
+
+function showZeffyLinkStatus(linked, pending) {
+  const el = document.getElementById('zeffyLinkStatus');
+  if (!el) return;
+  const parts = [];
+  if (linked) parts.push(`<i class="bi bi-patch-check-fill" style="color:#16a34a"></i> Linked Zeffy email: <strong>${esc(linked)}</strong>`);
+  if (pending) parts.push(`<i class="bi bi-hourglass-split" style="color:#d97706"></i> Waiting for you to confirm <strong>${esc(pending)}</strong>. Check that inbox.`);
+  el.innerHTML = parts.join('<br>');
+  el.style.display = parts.length ? 'block' : 'none';
 }
 
 function showZeffySyncHint() {
@@ -323,10 +313,39 @@ function showZeffySyncHint() {
   document.getElementById('zeffySyncInfo').innerHTML = '<i class="bi bi-info-circle"></i> No Zeffy data cached. Click "Sync from Zeffy" to load your purchases.';
 }
 
+function zeffyPurchasesTable(rows) {
+  return `<table class="data-table"><thead><tr><th>Event / Form</th><th>Tickets</th><th>Qty</th><th>Amount</th><th>Date</th></tr></thead>
+    <tbody>${rows.map(t => `
+      <tr>
+        <td>${esc(t.form_title)}</td>
+        <td>${esc(t.ticket_type||'General')}</td>
+        <td>${t.quantity}</td>
+        <td>${esc(t.currency)} $${parseFloat(t.amount||0).toFixed(2)}</td>
+        <td>${t.bought_at ? t.bought_at.slice(0,10) : '-'}</td>
+      </tr>`).join('')}
+    </tbody></table>`;
+}
+
+function siteTicketsHtml() {
+  if (!siteTicketsData.length) return '';
+  return `<h4 style="margin:24px 0 10px">Registered on this site</h4>
+    <table class="data-table"><thead><tr><th>Event</th><th>Type</th><th>Qty</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
+    <tbody>${siteTicketsData.map(t => `
+      <tr>
+        <td><strong>${esc(t.title||'Event')}</strong>${t.event_date?`<br><small>${esc(t.event_date)}</small>`:''}</td>
+        <td>${esc(t.ticket_type||'Regular')}</td>
+        <td>${t.quantity||1}</td>
+        <td>$${parseFloat(t.total_price||0).toFixed(2)}</td>
+        <td><span class="status-badge status-${esc((t.status||'active').toLowerCase())}">${esc(t.status||'active')}</span></td>
+        <td>${t.purchase_date ? t.purchase_date.slice(0,10) : '-'}</td>
+      </tr>`).join('')}
+    </tbody></table>`;
+}
+
 function renderZeffyTickets(purchases) {
   const el = document.getElementById('allTickets');
   if (!purchases.length) {
-    el.innerHTML = '<p class="empty-state">No Zeffy purchases found. Click "Sync from Zeffy" to check your purchases, or make sure you\'re using the same email as your Zeffy account.</p>';
+    el.innerHTML = (siteTicketsData.length ? '' : '<p class="empty-state">No Zeffy purchases found for your email yet. Click "Sync from Zeffy" to check again. If you bought tickets with a different email, add it below.</p>') + siteTicketsHtml();
     return;
   }
   el.innerHTML = `<table class="data-table">
@@ -341,7 +360,7 @@ function renderZeffyTickets(purchases) {
         <td>${p.bought_at ? p.bought_at.slice(0,10) : '-'}</td>
       </tr>`).join('')}
     </tbody></table>
-    <p class="table-footer">${purchases.length} purchase${purchases.length !== 1 ? 's' : ''} from Zeffy</p>`;
+    <p class="table-footer">${purchases.length} purchase${purchases.length !== 1 ? 's' : ''} from Zeffy</p>` + siteTicketsHtml();
 }
 
 async function loadEvents() {
@@ -434,10 +453,7 @@ document.getElementById('syncZeffyBtn')?.addEventListener('click', async () => {
   btn.disabled = true;
   btn.innerHTML = '<i class="bi bi-arrow-repeat spin"></i> Syncing…';
 
-  const altEmail = document.getElementById('zeffyAltEmail')?.value?.trim();
-  const body = altEmail ? { zeffy_email: altEmail } : {};
-
-  const d = await api('zeffy_sync_tickets', body);
+  const d = await api('zeffy_sync_tickets', {});
   msg.style.display = 'block';
   if (d.success) {
     msg.className = 'panel-alert alert-success';
@@ -466,10 +482,13 @@ document.getElementById('saveZeffyEmail')?.addEventListener('click', async () =>
   const email = document.getElementById('zeffyAltEmail')?.value?.trim();
   if (!email) return;
   const d = await api('zeffy_update_user_email', { zeffy_email: email });
-  if (d.success) {
-    document.getElementById('zeffySyncMsg').className = 'panel-alert alert-success';
-    document.getElementById('zeffySyncMsg').textContent = '✓ Zeffy email saved. Click "Sync from Zeffy" to load purchases.';
-    document.getElementById('zeffySyncMsg').style.display = 'block';
+  const msg = document.getElementById('zeffySyncMsg');
+  msg.className = d.success ? 'panel-alert alert-success' : 'panel-alert alert-error';
+  msg.textContent = d.success ? d.message : (d.error || 'Could not send the confirmation link.');
+  msg.style.display = 'block';
+  if (d.confirm_sent) {
+    document.getElementById('zeffyAltEmail').value = '';
+    showZeffyLinkStatus(zeffyLinked, d.pending);
   }
 });
 

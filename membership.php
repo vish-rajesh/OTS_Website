@@ -168,7 +168,8 @@ loadMyMembership();
             <strong>Already purchased on Zeffy?</strong>
           </div>
           <p>Zeffy purchases activate your membership automatically, usually within a minute of paying.
-             If you just paid and aren't active yet, or used a different email on Zeffy, enter it below and re-check.</p>
+             If you just paid and aren't active yet, click Verify Purchase. If you used a different email on Zeffy,
+             enter it below and we'll email that address a link to confirm it's yours.</p>
           <div id="zeffyVerifyMsg" class="panel-alert" style="display:none;margin-bottom:12px"></div>
           <div class="zeffy-email-row">
             <div>
@@ -224,7 +225,13 @@ document.getElementById('verifyZeffyBtn')?.addEventListener('click', async () =>
   const d = await r.json();
 
   msg.style.display = 'block';
-  if (d.success) {
+  if (d.confirm_sent) {
+    // A different Zeffy email must be confirmed from its inbox before it counts
+    msg.className = 'panel-alert alert-success';
+    msg.textContent = d.message;
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-patch-check"></i> Verify Purchase';
+  } else if (d.success) {
     msg.className = 'panel-alert alert-success';
     msg.innerHTML = `<i class="bi bi-check-circle-fill"></i> <strong>${d.message}</strong>`;
     // Reload after 2 seconds to show manage view

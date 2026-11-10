@@ -121,7 +121,7 @@ function _mailResend(string $to, string $name, string $subject, string $html): b
 
     $payload = json_encode([
         'from'    => MAIL_FROM_NAME . ' <' . MAIL_FROM_EMAIL . '>',
-        'to'      => [$name . ' <' . $to . '>'],
+        'to'      => [$name ? $name . ' <' . $to . '>' : $to],
         'subject' => $subject,
         'html'    => $html,
     ]);
@@ -388,4 +388,28 @@ function mailInvite(string $to, string $name, string $access, string $token): bo
       <p style="word-break:break-all;font-size:.8rem;color:#9ca3af">Or paste this link: {$link}</p>
 HTML);
     return sendMail($to, $name, $subject, $body);
+}
+
+/**
+ * Ask the owner of an email address to confirm it may be linked to an account,
+ * so that account can see tickets and memberships bought with it on Zeffy.
+ */
+function mailZeffyEmailConfirm(string $to, string $accountEmail, string $token): bool {
+    $link    = SITE_URL . '/zeffy_confirm.php?token=' . urlencode($token);
+    $subject = 'Confirm your email for ' . SITE_NAME;
+    $acct    = htmlspecialchars($accountEmail, ENT_QUOTES, 'UTF-8');
+    $addr    = htmlspecialchars($to, ENT_QUOTES, 'UTF-8');
+    $hours   = (int)round(ZEFFY_LINK_EXPIRES / 3600);
+    $body    = mailBody('Confirm Your Email', <<<HTML
+      <h2>Link this email to your account</h2>
+      <p>Hello,</p>
+      <p>The Ottawa Tamil Sangam account <strong>{$acct}</strong> asked to use <strong>{$addr}</strong> to find tickets and memberships bought on Zeffy.</p>
+      <p>If that account is yours, click below and confirm on the page that opens.</p>
+      <p style="text-align:center">
+        <a href="{$link}" class="btn">Review and Confirm</a>
+      </p>
+      <p style="color:#6b7280;font-size:.85rem">If you didn't ask for this, ignore this email and nothing will be linked. The link expires in {$hours} hours.</p>
+      <p style="word-break:break-all;font-size:.8rem;color:#9ca3af">Or paste this link: {$link}</p>
+HTML);
+    return sendMail($to, '', $subject, $body);
 }

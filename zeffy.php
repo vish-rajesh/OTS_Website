@@ -251,11 +251,16 @@ function zeffyIsMembershipPayment(array $norm): bool {
     return false;
 }
 
-/** Find a user by their OTS email or their recorded Zeffy email (case-insensitive). */
+/**
+ * Find a user by their verified OTS email or their confirmed Zeffy email
+ * (case-insensitive). Unverified sign-ups never receive purchases, so nobody can
+ * claim someone else's tickets by registering with their address.
+ */
 function zeffyFindUserByEmail(PDO $db, string $email): ?array {
     $email = strtolower(trim($email));
     if ($email === '') return null;
-    $stmt = $db->prepare("SELECT * FROM users WHERE lower(email)=? OR lower(zeffy_email)=? LIMIT 1");
+    $verified = EMAIL_VERIFY_REQUIRED ? 'email_verified=1' : '1';
+    $stmt = $db->prepare("SELECT * FROM users WHERE (lower(email)=? AND $verified) OR lower(zeffy_email)=? LIMIT 1");
     $stmt->execute([$email, $email]);
     return $stmt->fetch() ?: null;
 }
@@ -423,12 +428,15 @@ function zeffyStorePending(PDO $db, string $email, array $norm): void {
  * Returns the number of pending payments applied.
  */
 function zeffyReconcilePending(PDO $db, int $userId): int {
-    $u = $db->prepare("SELECT email, zeffy_email FROM users WHERE id=?");
+    $u = $db->prepare("SELECT email, zeffy_email, email_verified FROM users WHERE id=?");
     $u->execute([$userId]);
     $row = $u->fetch();
     if (!$row) return 0;
 
-    $emails = array_filter([strtolower(trim($row['email'] ?? '')), strtolower(trim($row['zeffy_email'] ?? ''))]);
+    // Only addresses the user has proven they own: a verified login email and a
+    // confirmed Zeffy email (zeffy_email is only ever set after confirmation).
+    $ownEmail = (!EMAIL_VERIFY_REQUIRED || !empty($row['email_verified'])) ? strtolower(trim($row['email'] ?? '')) : '';
+    $emails   = array_filter([$ownEmail, strtolower(trim($row['zeffy_email'] ?? ''))]);
     if (!$emails) return 0;
 
     $placeholders = implode(',', array_fill(0, count($emails), '?'));
@@ -549,4 +557,156 @@ function zeffyPurchaseDisplay(array $row): array {
         'details'     => $details,
         'quantity'    => $qty,
     ];
+}
+
+/**
+ * Move a user's Zeffy purchases back to the pending table before the account is
+ * deleted (zeffy_purchases rows cascade-delete with the user). They re-attach
+ * automatically if the buyer signs up again. Returns the number moved.
+ */
+function zeffyReleasePurchases(PDO $db, int $userId): int {
+    $u = $db->prepare("SELECT email FROM users WHERE id=?");
+    $u->execute([$userId]);
+    $fallback = (string)($u->fetchColumn() ?: '');
+
+    $rows = $db->prepare("SELECT * FROM zeffy_purchases WHERE user_id=?");
+    $rows->execute([$userId]);
+    $moved = 0;
+    foreach ($rows->fetchAll() as $p) {
+        $email = zeffyPurchaseDisplay($p)['buyer_email'] ?: $fallback;
+        if ($email === '') continue;
+        zeffyStorePending($db, $email, [
+            'zeffy_id'    => $p['zeffy_id'],
+            'form_title'  => $p['form_title'],
+            'form_slug'   => $p['form_slug'],
+            'ticket_type' => $p['ticket_type'],
+            'quantity'    => (int)$p['quantity'],
+            'amount'      => (float)$p['amount'],
+            'currency'    => $p['currency'],
+            'status'      => $p['status'],
+            'bought_at'   => $p['bought_at'],
+            '_raw'        => json_decode($p['raw_data'] ?: '{}', true) ?: [],
+        ]);
+        $moved++;
+    }
+    return $moved;
+}
+
+/** Why $email can't be linked to user $userId, or null if it can. */
+function zeffyEmailConflict(PDO $db, string $email, int $userId): ?string {
+    $s = $db->prepare("SELECT 1 FROM users WHERE lower(email)=? AND id<>? LIMIT 1");
+    $s->execute([$email, $userId]);
+    if ($s->fetch()) return 'That email has its own account on this site. Log in with it to see its purchases.';
+
+    $s = $db->prepare("SELECT 1 FROM users WHERE lower(zeffy_email)=? AND id<>? LIMIT 1");
+    $s->execute([$email, $userId]);
+    if ($s->fetch()) return 'That email is already linked to another account. Contact us if this is a mistake.';
+    return null;
+}
+
+/**
+ * Start linking a second email (the one used on Zeffy) to an account. It only
+ * counts once its owner opens the emailed link and confirms, so typing someone
+ * else's address gets nobody their tickets or membership.
+ */
+function zeffyRequestEmailLink(PDO $db, array $user, string $email): array {
+    $email = strtolower(trim($email));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return ['success' => false, 'error' => 'Please enter a valid email address.'];
+    }
+    if ($email === strtolower($user['email'])) {
+        return ['success' => false, 'error' => "That's already your account email, so its purchases are linked automatically."];
+    }
+
+    $s = $db->prepare("SELECT zeffy_email, zeffy_email_expires FROM users WHERE id=?");
+    $s->execute([$user['id']]);
+    $row = $s->fetch();
+    if ($email === strtolower((string)($row['zeffy_email'] ?? ''))) {
+        return ['success' => true, 'already' => true, 'message' => 'That email is already linked to your account.'];
+    }
+    if ($conflict = zeffyEmailConflict($db, $email, (int)$user['id'])) {
+        return ['success' => false, 'error' => $conflict];
+    }
+    // At most one confirmation email a minute, so this can't be used to spam people
+    $sentAt = !empty($row['zeffy_email_expires']) ? strtotime($row['zeffy_email_expires']) - ZEFFY_LINK_EXPIRES : 0;
+    if ($sentAt > time() - 60) {
+        return ['success' => false, 'error' => 'We just sent a confirmation link. Please wait a minute before requesting another.'];
+    }
+
+    $token = bin2hex(random_bytes(32));
+    $db->prepare("UPDATE users SET zeffy_email_pending=?, zeffy_email_token=?, zeffy_email_expires=? WHERE id=?")
+       ->execute([$email, $token, date('Y-m-d H:i:s', time() + ZEFFY_LINK_EXPIRES), $user['id']]);
+
+    if (!mailZeffyEmailConfirm($email, $user['email'], $token)) {
+        return ['success' => false, 'error' => "We couldn't send the confirmation email. Please try again later."];
+    }
+    return [
+        'success'      => true,
+        'confirm_sent' => true,
+        'pending'      => $email,
+        'message'      => "We sent a confirmation link to {$email}. Open it from that inbox to link your Zeffy purchases. The link expires in 24 hours.",
+    ];
+}
+
+/** Look up a pending link by token without changing anything (for the confirm page). */
+function zeffyFindEmailLink(PDO $db, string $token): ?array {
+    if ($token === '') return null;
+    $s = $db->prepare("SELECT id, email, first_name, zeffy_email_pending, zeffy_email_expires FROM users WHERE zeffy_email_token=? LIMIT 1");
+    $s->execute([$token]);
+    $row = $s->fetch();
+    if (!$row || empty($row['zeffy_email_pending'])) return null;
+    $row['expired'] = !$row['zeffy_email_expires'] || strtotime($row['zeffy_email_expires']) < time();
+    return $row;
+}
+
+/** Confirm a pending link: record the email and pull in any purchases made with it. */
+function zeffyConfirmEmailLink(PDO $db, string $token): array {
+    $link = zeffyFindEmailLink($db, $token);
+    if (!$link) return ['success' => false, 'error' => 'This link is invalid or has already been used.'];
+
+    $clear = $db->prepare("UPDATE users SET zeffy_email_pending=NULL, zeffy_email_token=NULL, zeffy_email_expires=NULL WHERE id=?");
+    if ($link['expired']) {
+        $clear->execute([$link['id']]);
+        return ['success' => false, 'error' => 'This link has expired. Request a new one from your dashboard.'];
+    }
+    $email = strtolower($link['zeffy_email_pending']);
+    if ($conflict = zeffyEmailConflict($db, $email, (int)$link['id'])) {
+        $clear->execute([$link['id']]);
+        return ['success' => false, 'error' => $conflict];
+    }
+
+    $db->prepare("UPDATE users SET zeffy_email=?, zeffy_email_pending=NULL, zeffy_email_token=NULL, zeffy_email_expires=NULL WHERE id=?")
+       ->execute([$email, $link['id']]);
+    $applied = zeffyReconcilePending($db, (int)$link['id']);
+
+    return [
+        'success' => true,
+        'applied' => $applied,
+        'message' => $applied > 0
+            ? "Email confirmed. We added {$applied} Zeffy purchase" . ($applied === 1 ? '' : 's') . " to your account."
+            : 'Email confirmed. Future Zeffy purchases made with it will appear in your account automatically.',
+    ];
+}
+
+/** "This wasn't me": drop a pending link without linking anything. */
+function zeffyCancelEmailLink(PDO $db, string $token): bool {
+    $link = zeffyFindEmailLink($db, $token);
+    if (!$link) return false;
+    $db->prepare("UPDATE users SET zeffy_email_pending=NULL, zeffy_email_token=NULL, zeffy_email_expires=NULL WHERE id=?")
+       ->execute([$link['id']]);
+    return true;
+}
+
+/**
+ * Purchase rows for a member's own dashboard: real ticket details and quantity
+ * (CSV imports keep them only in raw_data), without the raw Zeffy record.
+ */
+function zeffyPurchasesForMember(array $rows): array {
+    return array_map(function (array $p): array {
+        $d = zeffyPurchaseDisplay($p);
+        $p['ticket_type'] = $d['details'] !== '' ? $d['details'] : ($p['ticket_type'] ?: 'General');
+        $p['quantity']    = $d['quantity'];
+        unset($p['raw_data']);
+        return $p;
+    }, $rows);
 }
