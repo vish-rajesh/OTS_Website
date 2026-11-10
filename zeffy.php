@@ -710,3 +710,33 @@ function zeffyPurchasesForMember(array $rows): array {
         return $p;
     }, $rows);
 }
+
+/**
+ * Admin override: link (or with '' unlink) a Zeffy email without the emailed
+ * confirmation, for members who can no longer open that inbox. The admin is
+ * responsible for checking the person's identity first.
+ */
+function zeffyAdminSetEmail(PDO $db, int $userId, string $email): array {
+    $u = $db->prepare("SELECT id, email, zeffy_email FROM users WHERE id=?");
+    $u->execute([$userId]);
+    $user = $u->fetch();
+    if (!$user) return ['success' => false, 'error' => 'User not found.'];
+
+    $clearPending = "zeffy_email_pending=NULL, zeffy_email_token=NULL, zeffy_email_expires=NULL";
+    $email = strtolower(trim($email));
+    if ($email === '') {
+        $db->prepare("UPDATE users SET zeffy_email=NULL, $clearPending WHERE id=?")->execute([$userId]);
+        return ['success' => true, 'applied' => 0, 'message' => 'Zeffy email removed. Purchases already on the account stay there.'];
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['success' => false, 'error' => 'Enter a valid Zeffy email address.'];
+    if ($email === strtolower($user['email'])) return ['success' => false, 'error' => "That's already their login email, so its purchases link automatically."];
+    if ($conflict = zeffyEmailConflict($db, $email, $userId)) return ['success' => false, 'error' => $conflict];
+
+    $db->prepare("UPDATE users SET zeffy_email=?, $clearPending WHERE id=?")->execute([$email, $userId]);
+    $applied = zeffyReconcilePending($db, $userId);
+    return [
+        'success' => true,
+        'applied' => $applied,
+        'message' => "Zeffy email linked. {$applied} purchase" . ($applied === 1 ? '' : 's') . ' added to the account.',
+    ];
+}

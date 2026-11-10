@@ -1074,6 +1074,10 @@ $user = requireRole('admin');
         <div class="form-group"><label>Last Name</label><input type="text" id="uLastName" /></div>
       </div>
       <div class="form-group"><label>Email</label><input type="email" id="uEmail" /></div>
+      <div class="form-group"><label>Zeffy Email <small style="color:#6b7280;font-weight:400">(only if they bought on Zeffy
+            with a different email)</small></label><input type="email" id="uZeffyEmail" placeholder="Leave blank if none" />
+        <small style="color:#6b7280">Members can link this themselves by confirming from that inbox. Only set it here
+          after checking who they are: the account will see every purchase made with this email.</small></div>
       <div class="form-group"><label>Phone</label><input type="tel" id="uPhone" /></div>
       <div class="form-group">
         <label>Roles <small style="color:#6b7280;font-weight:400">(select all that apply; the highest privilege becomes
@@ -2669,7 +2673,7 @@ $user = requireRole('admin');
     el.innerHTML = `<table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Member #</th><th>Expiry</th><th>Joined</th><th>Actions</th></tr></thead>
     <tbody>${users.map(u => `<tr>
       <td><strong>${esc(u.first_name+' '+u.last_name)}</strong>${u.invite_pending==1?'<br><span class="status-badge status-pending" style="white-space:nowrap">Invite pending</span>':''}</td>
-      <td>${esc(u.email)}</td>
+      <td>${esc(u.email)}${u.zeffy_email?`<br><small style="color:#6b7280">Zeffy: ${esc(u.zeffy_email)}</small>`:''}</td>
       <td>${[u.role].concat(safeParseRoles(u.extra_roles)).map(r=>`<span class="role-badge role-${r.replace(/_/g,'-')}" style="font-size:.75rem;margin-right:2px">${{non_member:'Non-Member',member:'Member',social_media:'Social Media',membership_coordinator:'Membership Coord.',cultural_coordinator:'Cultural Coord.',sports_coordinator:'Sports Coord.',coordinator:'Coordinator',admin:'Admin'}[r]||r}</span>`).join('')}</td>
       <td>${esc(u.membership_number||'-')}</td>
       <td>${u.membership_expiry||'-'}</td>
@@ -2692,6 +2696,7 @@ $user = requireRole('admin');
     document.getElementById('uFirstName').value = u.first_name;
     document.getElementById('uLastName').value = u.last_name;
     document.getElementById('uEmail').value = u.email;
+    document.getElementById('uZeffyEmail').value = u.zeffy_email || '';
     document.getElementById('uPhone').value = u.phone || '';
     document.getElementById('uExpiry').value = u.membership_expiry || '';
     document.getElementById('uPassword').value = '';
@@ -2727,14 +2732,34 @@ $user = requireRole('admin');
       new_password: document.getElementById('uPassword').value,
     });
     const msg = document.getElementById('userSaveMsg');
+    let note = '';
+    const editedUser = allUsers.find(x => x.id == editingUserId);
+    const newZeffy = document.getElementById('uZeffyEmail').value.trim().toLowerCase();
+    if (d.success && newZeffy !== (editedUser?.zeffy_email || '').toLowerCase()) {
+      const ok = !newZeffy || confirm(`Link ${newZeffy} to this account without an email confirmation?\n\nOnly do this after checking who they are. They will see every Zeffy purchase made with that email.`);
+      if (ok) {
+        const z = await api('admin_set_zeffy_email', { id: editingUserId, zeffy_email: newZeffy });
+        if (!z.success) {
+          msg.className = 'panel-alert alert-error';
+          msg.textContent = 'User saved, but the Zeffy email was not linked: ' + (z.error || 'unknown error');
+          msg.style.display = 'block';
+          btn.disabled = false;
+          btn.textContent = 'Save User';
+          allUsers = [];
+          loadUsers();
+          return;
+        }
+        note = ' ' + z.message;
+      }
+    }
     if (d.success) {
       msg.className = 'panel-alert alert-success';
-      msg.textContent = '✓ User updated!';
+      msg.textContent = '✓ User updated!' + note;
       msg.style.display = 'block';
       allUsers = [];
       await loadUsers();
       loadOverview();
-      setTimeout(closeModals, 1200);
+      setTimeout(closeModals, note ? 2500 : 1200);
     } else {
       msg.className = 'panel-alert alert-error';
       msg.textContent = d.error || 'Failed.';

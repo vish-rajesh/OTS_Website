@@ -1221,7 +1221,7 @@ HTML);
             requireRole('admin');
             $db   = getDB();
             $rows = $db->query(
-                "SELECT id,email,first_name,last_name,role,extra_roles,membership_number,membership_expiry,membership_status,phone,created_at,email_verified,account_status,invite_pending,invited_at FROM users ORDER BY created_at DESC"
+                "SELECT id,email,first_name,last_name,role,extra_roles,membership_number,membership_expiry,membership_status,phone,created_at,email_verified,account_status,invite_pending,invited_at,zeffy_email FROM users ORDER BY created_at DESC"
             )->fetchAll();
             echo json_encode(['success' => true, 'users' => $rows]);
             break;
@@ -1325,7 +1325,7 @@ HTML);
             requireRole('admin');
             $db = getDB();
             $upd = $db->prepare(
-                "UPDATE users SET first_name=?,last_name=?,email=?,role=?,extra_roles=?,membership_expiry=?,membership_status=?,phone=? WHERE id=?"
+                "UPDATE users SET first_name=?,last_name=?,email=?,role=?,extra_roles=?,membership_expiry=?,membership_status=COALESCE(?,membership_status),phone=? WHERE id=?"
             );
             // If extra_roles provided (array), validate and re-sort just like assign_role
             $allowedRoles = ['non_member','member','coordinator','social_media','membership_coordinator','cultural_coordinator','sports_coordinator','admin'];
@@ -1340,7 +1340,7 @@ HTML);
                 in_array($input['role']??'',$allowedRoles,true) ? $input['role'] : 'non_member',
                 json_encode($updRoles),
                 $input['membership_expiry'] ?? null,
-                $input['membership_status'] ?? 'none',
+                $input['membership_status'] ?? null, // unchanged unless sent
                 trim($input['phone'] ?? ''),
                 (int)($input['id'] ?? 0),
             ]);
@@ -1350,6 +1350,13 @@ HTML);
                 ]);
             }
             echo json_encode(['success' => true]);
+            break;
+
+        case 'admin_set_zeffy_email':
+            // Admin override for members who can't open the inbox they used on Zeffy.
+            requireMethod('POST');
+            requireRole('admin');
+            echo json_encode(zeffyAdminSetEmail(getDB(), (int)($input['id'] ?? 0), (string)($input['zeffy_email'] ?? '')));
             break;
 
         case 'delete_user':
