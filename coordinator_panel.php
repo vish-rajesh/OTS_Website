@@ -17,7 +17,7 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-  <title>Coordinator Panel — Ottawa Tamil Sangam</title>
+  <title>Coordinator Panel | Ottawa Tamil Sangam</title>
   <link rel="stylesheet" href="styles.css"/>
   <link rel="stylesheet" href="admin_styles.css"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
@@ -84,8 +84,8 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
     <!-- ── Overview ──────────────────────────────────────────────────────── -->
     <section class="tab-panel active" id="tab-overview">
       <div class="stats-row">
-        <div class="stat-card-panel"><i class="bi bi-megaphone stat-icon"></i><div><p class="stat-num" id="stat-posts">—</p><p class="stat-label">Total Posts</p></div></div>
-        <div class="stat-card-panel"><i class="bi bi-calendar-event stat-icon"></i><div><p class="stat-num" id="stat-events">—</p><p class="stat-label">Events</p></div></div>
+        <div class="stat-card-panel"><i class="bi bi-megaphone stat-icon"></i><div><p class="stat-num" id="stat-posts">-</p><p class="stat-label">Total Posts</p></div></div>
+        <div class="stat-card-panel"><i class="bi bi-calendar-event stat-icon"></i><div><p class="stat-num" id="stat-events">-</p><p class="stat-label">Events</p></div></div>
       </div>
       <div class="panel-card">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
@@ -161,7 +161,7 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
           <h3>Member Accounts</h3>
           <button class="btn-primary" id="newMemberAccountBtn"><i class="bi bi-plus-lg"></i> Add Member</button>
         </div>
-        <p class="section-hint">Add, edit, or deactivate member accounts. Deactivated accounts are flagged INACTIVE — no data is permanently deleted.</p>
+        <p class="section-hint">Add, edit, or deactivate member accounts. Deactivated accounts are flagged INACTIVE, and no data is permanently deleted.</p>
         <div class="filter-bar" style="margin-bottom:12px">
           <input type="text" id="memberSearch" placeholder="Search name or email…" style="width:260px" oninput="filterMembersList()"/>
           <select id="memberStatusFilter" onchange="filterMembersList()">
@@ -320,7 +320,7 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
 <div id="eventModal" class="panel-modal wide-modal">
   <div class="panel-modal-inner">
     <button class="modal-close" id="closeEventModal"><i class="bi bi-x-lg"></i></button>
-    <h3>Edit Event — <span id="editEventTitle"></span></h3>
+    <h3>Edit Event: <span id="editEventTitle"></span></h3>
     <p class="section-hint">You can update the description and image. For other changes, contact an admin.</p>
     <div id="eventSaveMsg" class="panel-alert" style="display:none"></div>
     <input type="hidden" id="editEventId"/>
@@ -357,7 +357,7 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
 <div id="photoModal" class="panel-modal wide-modal">
   <div class="panel-modal-inner">
     <button class="modal-close" id="closePhotoModal"><i class="bi bi-x-lg"></i></button>
-    <h3>Manage Photos — <span id="photoModalEventTitle"></span></h3>
+    <h3>Manage Photos: <span id="photoModalEventTitle"></span></h3>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
       <span id="photoCountBadge" class="photo-count-badge"><i class="bi bi-images"></i> 0 / 200 photos</span>
       <div id="photoSaveMsg" class="panel-alert" style="display:none;margin:0"></div>
@@ -393,7 +393,7 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
 <div id="eventFormsModal" class="panel-modal wide-modal">
   <div class="panel-modal-inner">
     <button class="modal-close" id="closeEventFormsModal"><i class="bi bi-x-lg"></i></button>
-    <h3>Event Forms — <span id="eventFormsTitle"></span></h3>
+    <h3>Event Forms: <span id="eventFormsTitle"></span></h3>
     <p class="section-hint">Create volunteer sign-up and performer application forms for this event.</p>
     <div id="eventFormsMsg" class="panel-alert" style="display:none;margin-bottom:12px"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px" id="eventFormsGrid">
@@ -426,7 +426,7 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
         <h4 style="margin:0">Questions</h4>
         <button class="btn-primary btn-sm" id="addQuestionBtn"><i class="bi bi-plus-lg"></i> Add Question</button>
       </div>
-      <div id="questionsList"><p class="empty-state">No questions yet — this form just collects a name/sign-up.</p></div>
+      <div id="questionsList"><p class="empty-state">No questions yet. This form just collects a name/sign-up.</p></div>
     </div>
     <div style="display:flex;gap:10px;margin-top:16px">
       <button class="btn-outline" id="backToFormsBtn"><i class="bi bi-arrow-left"></i> Back to Forms</button>
@@ -547,7 +547,7 @@ async function loadOverview() {
       <td><strong>${esc(p.title)}</strong></td>
       <td><span class="badge badge-${p.post_type}">${p.post_type}</span></td>
       <td><span class="status-badge status-${p.is_published?'confirmed':'draft'}">${p.is_published?'Published':'Draft'}</span></td>
-      <td>${p.created_at?.slice(0,10)||'—'}</td>
+      <td>${p.created_at?.slice(0,10)||'-'}</td>
     </tr>`).join('')}</tbody></table>`;
 }
 
@@ -568,7 +568,7 @@ function renderPostsTable() {
       <td><strong>${esc(p.title)}</strong></td>
       <td><span class="badge badge-${p.post_type}">${p.post_type}</span></td>
       <td><span class="status-badge status-${p.is_published?'confirmed':'draft'}">${p.is_published?'Published':'Draft'}</span></td>
-      <td>${p.created_at?.slice(0,10)||'—'}</td>
+      <td>${p.created_at?.slice(0,10)||'-'}</td>
       <td class="action-btns">
         <button class="btn-sm btn-outline" onclick="editPost(${p.id})"><i class="bi bi-pencil"></i></button>
         <button class="btn-sm btn-danger" onclick="deletePost(${p.id})"><i class="bi bi-trash"></i></button>
@@ -788,8 +788,8 @@ function renderCommitteeList() {
   </tr></thead><tbody>${allMembers.map(m => `<tr>
     <td>${m.photo_path ? `<img src="${esc(m.photo_path)}" style="width:40px;height:40px;object-fit:cover;border-radius:50%;border:2px solid var(--gold)" onerror="this.style.display='none'"/>` : '<span style="width:40px;height:40px;background:#f3f4f6;border-radius:50%;display:inline-flex;align-items:center;justify-content:center"><i class="bi bi-person" style="color:#9ca3af"></i></span>'}</td>
     <td><strong>${esc(m.name_english)}</strong></td>
-    <td>${esc(m.name_tamil||'—')}</td>
-    <td>${esc(m.role_english||'—')}</td>
+    <td>${esc(m.name_tamil||'-')}</td>
+    <td>${esc(m.role_english||'-')}</td>
     <td>${m.display_order}</td>
     <td class="action-btns">
       <button class="btn-sm btn-outline" onclick="openEditMember(${m.id})"><i class="bi bi-pencil"></i></button>
@@ -874,8 +874,8 @@ document.getElementById('saveMemberBtn')?.addEventListener('click', async () => 
 const CONTENT_SECTIONS = [
   { group: '🏠 Home Page' },
   { key:'home_section_heading', label:'Section Heading (Tamil)',   icon:'bi-type-h1' },
-  { key:'home_welcome_tamil',   label:'Welcome Text — Tamil',      icon:'bi-translate' },
-  { key:'home_welcome_english', label:'Welcome Text — English',    icon:'bi-type' },
+  { key:'home_welcome_tamil',   label:'Welcome Text (Tamil)',      icon:'bi-translate' },
+  { key:'home_welcome_english', label:'Welcome Text (English)',    icon:'bi-type' },
   { group: '👁 Vision & Values' },
   { key:'vision_mission',        label:'Our Mission',              icon:'bi-bullseye' },
   { key:'vision_purpose',        label:'Our Purpose & Activities', icon:'bi-heart' },
@@ -883,9 +883,9 @@ const CONTENT_SECTIONS = [
   { group: '🤝 Membership' },
   { key:'membership_hero_subtitle',  label:'Hero Subtitle',            icon:'bi-type' },
   { key:'membership_benefits_intro', label:'Benefits Intro',           icon:'bi-list-ul' },
-  { key:'membership_benefit_events', label:'Benefit — Events',         icon:'bi-ticket-perforated' },
-  { key:'membership_benefit_movies', label:'Benefit — Movies',         icon:'bi-film' },
-  { key:'membership_benefit_voting', label:'Benefit — Voting Rights',  icon:'bi-person-check' },
+  { key:'membership_benefit_events', label:'Benefit: Events',         icon:'bi-ticket-perforated' },
+  { key:'membership_benefit_movies', label:'Benefit: Movies',         icon:'bi-film' },
+  { key:'membership_benefit_voting', label:'Benefit: Voting Rights',  icon:'bi-person-check' },
   { key:'membership_note',           label:'Membership Note',          icon:'bi-info-circle' },
   { key:'membership_pricing_intro',  label:'Pricing Intro',            icon:'bi-currency-dollar' },
   { key:'membership_cta_note',       label:'Registration CTA Note',    icon:'bi-arrow-right-circle' },
@@ -1340,7 +1340,7 @@ async function openFormBuilder(eventId, formType, formId) {
   currentFormType = formType;
   currentFormId   = formId;
   const label = formType === 'volunteer' ? 'Volunteer Sign-Up' : 'Performer Application';
-  document.getElementById('formBuilderTitle').textContent = (formId ? 'Edit' : 'Create') + ' — ' + label;
+  document.getElementById('formBuilderTitle').textContent = (formId ? 'Edit' : 'Create') + ': ' + label;
   document.getElementById('formBuilderMsg').style.display = 'none';
   document.getElementById('fbEventId').value  = eventId;
   document.getElementById('fbFormType').value = formType;
@@ -1368,14 +1368,14 @@ async function openFormBuilder(eventId, formType, formId) {
 
 function renderQuestionsList(questions) {
   const el = document.getElementById('questionsList');
-  if (!questions.length) { el.innerHTML = '<p class="empty-state">No questions yet — this form just collects a name/sign-up.</p>'; return; }
+  if (!questions.length) { el.innerHTML = '<p class="empty-state">No questions yet. This form just collects a name/sign-up.</p>'; return; }
   el.innerHTML = `<table class="data-table"><thead><tr><th>#</th><th>Question</th><th>Type</th><th>Required</th><th>Limits</th><th>Actions</th></tr></thead>
   <tbody>${questions.map((q,i) => `<tr>
     <td>${q.display_order || i+1}</td>
     <td>${esc(q.question_text)}</td>
     <td><span style="font-size:.8rem;background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:99px">${q.input_type}</span></td>
-    <td>${q.is_required ? '✓' : '—'}</td>
-    <td style="font-size:.8rem;color:#6b7280">${q.word_limit>0?q.word_limit+' words':''}${q.char_limit>0?(q.word_limit>0?', ':'')+q.char_limit+' chars':''||'—'}</td>
+    <td>${q.is_required ? '✓' : '-'}</td>
+    <td style="font-size:.8rem;color:#6b7280">${q.word_limit>0?q.word_limit+' words':''}${q.char_limit>0?(q.word_limit>0?', ':'')+q.char_limit+' chars':''||'-'}</td>
     <td class="action-btns">
       <button class="btn-sm btn-outline" onclick="openEditQuestion(${JSON.stringify(q).replace(/"/g,'&quot;')})"><i class="bi bi-pencil"></i></button>
       <button class="btn-sm btn-danger" onclick="deleteQuestion(${q.id})"><i class="bi bi-trash"></i></button>
@@ -1520,7 +1520,7 @@ async function deleteEventFormConfirm(id, type) {
 <?php endif; // $canForms ?>
 
 async function openSubmissions(formId, formTitle) {
-  document.getElementById('submissionsModalTitle').textContent = 'Submissions — ' + formTitle;
+  document.getElementById('submissionsModalTitle').textContent = 'Submissions: ' + formTitle;
   document.getElementById('submissionsTable').innerHTML = '<p class="loading-text">Loading…</p>';
   document.getElementById('formBuilderModal')?.classList.remove('active');
   openModal('submissionsModal');
@@ -1547,7 +1547,7 @@ async function openSubmissions(formId, formTitle) {
         </div>
       </div>
       ${s.answers.length ? `<div class="submission-answers">${s.answers.map(a=>`
-        <div class="submission-qa"><span class="submission-q">${esc(a.question_text)}</span><span class="submission-a">${esc(a.answer_text||'—')}</span></div>
+        <div class="submission-qa"><span class="submission-q">${esc(a.question_text)}</span><span class="submission-a">${esc(a.answer_text||'-')}</span></div>
       `).join('')}</div>` : ''}
     </div>
   `).join('');

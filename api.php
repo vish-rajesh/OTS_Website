@@ -140,7 +140,7 @@ try {
                 echo json_encode([
                     'success' => true,
                     'matched' => false,
-                    'message' => 'No account for this email yet — payment stored and will apply automatically when they sign up.',
+                    'message' => 'No account for this email yet. The payment is stored and will apply automatically when they sign up.',
                 ]);
             }
             break;
@@ -1422,14 +1422,14 @@ HTML);
                 echo json_encode([
                     'success'   => true,
                     'message'   => $applied > 0
-                        ? 'Found your Zeffy purchase — your membership is now active!'
+                        ? 'Found your Zeffy purchase. Your membership is now active!'
                         : 'Your membership is already active.',
                     'expires_at' => $info['membership_expiry'] ?? null,
                 ]);
             } else {
                 echo json_encode([
                     'success' => false,
-                    'error'   => "We haven't received a Zeffy purchase for your email yet. Purchases sync automatically within a minute of paying — if you used a different email on Zeffy, enter it above and try again.",
+                    'error'   => "We haven't received a Zeffy purchase for your email yet. Purchases sync automatically within a minute of paying. If you used a different email on Zeffy, enter it above and try again.",
                 ]);
             }
             break;

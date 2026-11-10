@@ -76,7 +76,7 @@ function _mailGmail(string $to, string $name, string $subject, string $html): bo
 
     if (!str_starts_with(trim($auth), '235')) {
         fclose($socket);
-        error_log('Gmail SMTP auth failed — check GMAIL_APP_PASSWORD');
+        error_log('Gmail SMTP auth failed. Check GMAIL_APP_PASSWORD.');
         return _mailLog($to, $name, $subject, $html);
     }
 
@@ -335,7 +335,7 @@ HTML;
  */
 function mailVerification(string $to, string $name, string $token): bool {
     $link    = SITE_URL . '/verify.php?token=' . urlencode($token);
-    $subject = 'Verify your email — ' . SITE_NAME;
+    $subject = 'Verify your email for ' . SITE_NAME;
     $body    = mailBody('Email Verification', <<<HTML
       <h2>Verify Your Email Address</h2>
       <p>Hi {$name},</p>
@@ -354,7 +354,7 @@ HTML);
  */
 function mailPasswordReset(string $to, string $name, string $token): bool {
     $link    = SITE_URL . '/reset.php?token=' . urlencode($token);
-    $subject = 'Reset your password — ' . SITE_NAME;
+    $subject = 'Reset your ' . SITE_NAME . ' password';
     $body    = mailBody('Password Reset', <<<HTML
       <h2>Reset Your Password</h2>
       <p>Hi {$name},</p>

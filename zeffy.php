@@ -47,7 +47,7 @@ class ZeffyAPI {
             return ['success' => false, 'error' => "Connection error: $err"];
         }
         if ($code === 401) {
-            return ['success' => false, 'error' => 'Invalid API key — regenerate it in Zeffy Dashboard → Settings → Organization → Integrations.'];
+            return ['success' => false, 'error' => 'Invalid API key. Regenerate it in Zeffy Dashboard → Settings → Organization → Integrations.'];
         }
         if ($code === 403) {
             return ['success' => false, 'error' => 'API key does not have permission for this resource.'];

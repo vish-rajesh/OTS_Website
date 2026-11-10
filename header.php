@@ -112,7 +112,7 @@ $verifyError   = $_GET['verify_error'] ?? '';
   <?php if ($emailVerified): ?>
   <div id="verifiedBanner" style="background:#dcfce7;border-bottom:2px solid #86efac;padding:12px 24px;text-align:center;font-size:.95rem;font-weight:600;color:#166534;display:flex;align-items:center;justify-content:center;gap:10px">
     <i class="bi bi-check-circle-fill"></i>
-    <?= $currentUser ? 'Your email address has been verified — thank you!' : 'Email verified! You can now log in to your account.' ?>
+    <?= $currentUser ? 'Your email address has been verified. Thank you!' : 'Email verified! You can now log in to your account.' ?>
     <button onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:#166534;font-size:1.1rem;margin-left:8px"><i class="bi bi-x-lg"></i></button>
   </div>
   <?php endif; ?>
@@ -224,7 +224,7 @@ $verifyError   = $_GET['verify_error'] ?? '';
             <input type="email" id="regEmail" placeholder="your@email.com" />
             <p style="margin:6px 0 0;font-size:.82rem;color:#6b7280;line-height:1.45">
               <i class="bi bi-info-circle" style="color:var(--gold,#d4a73a);margin-right:4px"></i>
-              If you've purchased a membership or tickets on Zeffy, use that same email here — it makes syncing your membership and tickets much easier.
+              If you've purchased a membership or tickets on Zeffy, use that same email here. It makes syncing your membership and tickets much easier.
             </p>
           </div>
           <div class="form-group">

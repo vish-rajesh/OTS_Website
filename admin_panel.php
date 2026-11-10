@@ -8,7 +8,7 @@ $user = requireRole('admin');
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-  <title>Admin Panel — Ottawa Tamil Sangam</title>
+  <title>Admin Panel | Ottawa Tamil Sangam</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="admin_styles.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
@@ -74,25 +74,25 @@ $user = requireRole('admin');
         <div class="stats-row">
           <div class="stat-card-panel"><i class="bi bi-people stat-icon"></i>
             <div>
-              <p class="stat-num" id="stat-users">—</p>
+              <p class="stat-num" id="stat-users">-</p>
               <p class="stat-label">Total Users</p>
             </div>
           </div>
           <div class="stat-card-panel"><i class="bi bi-calendar-event stat-icon"></i>
             <div>
-              <p class="stat-num" id="stat-events">—</p>
+              <p class="stat-num" id="stat-events">-</p>
               <p class="stat-label">Events</p>
             </div>
           </div>
           <div class="stat-card-panel"><i class="bi bi-megaphone stat-icon"></i>
             <div>
-              <p class="stat-num" id="stat-posts">—</p>
+              <p class="stat-num" id="stat-posts">-</p>
               <p class="stat-label">Posts</p>
             </div>
           </div>
           <div class="stat-card-panel"><i class="bi bi-ticket-perforated stat-icon"></i>
             <div>
-              <p class="stat-num" id="stat-tickets">—</p>
+              <p class="stat-num" id="stat-tickets">-</p>
               <p class="stat-label">Tickets</p>
             </div>
           </div>
@@ -201,7 +201,7 @@ $user = requireRole('admin');
             <button class="btn-primary" id="newBenefitBtn"><i class="bi bi-plus-lg"></i> Add Panel</button>
           </div>
           <p class="section-hint">These cards appear in the Benefits section of the Membership page. Edit titles, icons,
-            and content — or add/remove panels entirely.</p>
+            and content, or add and remove panels.</p>
           <div id="benefitPanelsList">
             <p class="loading-text">Loading…</p>
           </div>
@@ -469,7 +469,7 @@ $user = requireRole('admin');
           <div id="zeffyStatusBox"
             style="margin-top:18px;padding:12px 16px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;font-size:.84rem;color:#374151;display:flex;gap:24px;flex-wrap:wrap">
             <span><i class="bi bi-clock-history" style="color:#d4a73a"></i> Last update: <strong
-                id="zeffyLastReceived">—</strong></span>
+                id="zeffyLastReceived">-</strong></span>
             <span><i class="bi bi-inbox" style="color:#d4a73a"></i> Updates received: <strong
                 id="zeffyTotalReceived">0</strong></span>
             <span><i class="bi bi-hourglass-split" style="color:#d4a73a"></i> Waiting on sign-up: <strong
@@ -520,25 +520,25 @@ $user = requireRole('admin');
         <div class="stats-row">
           <div class="stat-card-panel"><i class="bi bi-receipt stat-icon"></i>
             <div>
-              <p class="stat-num" id="zsStatOrders">—</p>
+              <p class="stat-num" id="zsStatOrders">-</p>
               <p class="stat-label">Purchases</p>
             </div>
           </div>
           <div class="stat-card-panel"><i class="bi bi-ticket-perforated stat-icon"></i>
             <div>
-              <p class="stat-num" id="zsStatTickets">—</p>
+              <p class="stat-num" id="zsStatTickets">-</p>
               <p class="stat-label">Tickets</p>
             </div>
           </div>
           <div class="stat-card-panel"><i class="bi bi-cash-stack stat-icon"></i>
             <div>
-              <p class="stat-num" id="zsStatRevenue">—</p>
+              <p class="stat-num" id="zsStatRevenue">-</p>
               <p class="stat-label">Revenue</p>
             </div>
           </div>
           <div class="stat-card-panel"><i class="bi bi-person-x stat-icon"></i>
             <div>
-              <p class="stat-num" id="zsStatNoAccount">—</p>
+              <p class="stat-num" id="zsStatNoAccount">-</p>
               <p class="stat-label">No Site Account</p>
             </div>
           </div>
@@ -561,7 +561,7 @@ $user = requireRole('admin');
             </div>
           </div>
           <p class="section-hint">Purchases received from Zeffy through the Zapier sync or a CSV import
-            (Memberships → Zeffy). Totals follow the filters. Zeffy remains the official record — check it
+            (Memberships → Zeffy). Totals follow the filters. Zeffy remains the official record, so check it
             for refunds and the very latest sales.</p>
           <div id="zeffySalesTable" style="overflow-x:auto">
             <p class="loading-text">Loading…</p>
@@ -664,7 +664,7 @@ $user = requireRole('admin');
   <div id="eventFormsModal" class="panel-modal wide-modal">
     <div class="panel-modal-inner">
       <button class="modal-close" id="closeEventFormsModal"><i class="bi bi-x-lg"></i></button>
-      <h3>Event Forms — <span id="eventFormsTitle"></span></h3>
+      <h3>Event Forms: <span id="eventFormsTitle"></span></h3>
       <p class="section-hint">Create volunteer sign-up and performer application forms for this event. By default no
         forms exist.</p>
       <div id="eventFormsMsg" class="panel-alert" style="display:none;margin-bottom:12px"></div>
@@ -711,7 +711,7 @@ $user = requireRole('admin');
           <button class="btn-primary btn-sm" id="addQuestionBtn"><i class="bi bi-plus-lg"></i> Add Question</button>
         </div>
         <div id="questionsList">
-          <p class="empty-state">No questions yet — this form just collects a name/sign-up.</p>
+          <p class="empty-state">No questions yet. This form just collects a name/sign-up.</p>
         </div>
       </div>
 
@@ -1073,7 +1073,7 @@ $user = requireRole('admin');
       <div class="form-group"><label>Email</label><input type="email" id="uEmail" /></div>
       <div class="form-group"><label>Phone</label><input type="tel" id="uPhone" /></div>
       <div class="form-group">
-        <label>Roles <small style="color:#6b7280;font-weight:400">(select all that apply — highest privilege becomes
+        <label>Roles <small style="color:#6b7280;font-weight:400">(select all that apply; the highest privilege becomes
             primary)</small></label>
         <div class="role-checkbox-grid" id="uRolesGrid">
           <label class="role-check-label"><input type="checkbox" name="uRoles" value="non_member" /> Non-Member</label>
@@ -1103,7 +1103,7 @@ $user = requireRole('admin');
   <div id="photoModal" class="panel-modal wide-modal">
     <div class="panel-modal-inner">
       <button class="modal-close" id="closePhotoModal"><i class="bi bi-x-lg"></i></button>
-      <h3>Manage Photos — <span id="photoModalEventTitle"></span></h3>
+      <h3>Manage Photos: <span id="photoModalEventTitle"></span></h3>
       <div
         style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
         <span id="photoCountBadge" class="photo-count-badge"><i class="bi bi-images"></i> 0 / 200 photos</span>
@@ -1246,7 +1246,7 @@ $user = requireRole('admin');
 
     document.getElementById('overviewTickets').innerHTML = allTickets.slice(0, 5).map(t => `
     <div class="mini-row"><i class="bi bi-ticket-perforated"></i>
-    <span>${esc(t.member_name)} — ${esc(t.event_title)}</span>
+    <span>${esc(t.member_name)} · ${esc(t.event_title)}</span>
     <span class="status-badge status-${t.status}" style="margin-left:auto">${t.status}</span></div>`).join('') ||
       '<p class="empty-state">No tickets.</p>';
   }
@@ -1268,7 +1268,7 @@ $user = requireRole('admin');
     <tbody>${allEvents.map(ev => `<tr>
       <td><strong>${esc(ev.title)}</strong>${ev.title_tamil?`<br><small class="text-muted">${esc(ev.title_tamil)}</small>`:''}</td>
       <td>${ev.event_date||'TBD'}${ev.event_time?'<br><small>'+esc(ev.event_time)+(ev.event_end_time?' – '+esc(ev.event_end_time):'')+'</small>':''}</td>
-      <td>${esc(ev.location||'—')}</td>
+      <td>${esc(ev.location||'-')}</td>
       <td><small>Member: $${parseFloat(ev.member_price||0).toFixed(2)}<br>Regular: $${parseFloat(ev.regular_price||0).toFixed(2)}</small></td>
       <td><span class="badge badge-${ev.is_upcoming?'upcoming':'past'}">${ev.is_upcoming?'Upcoming':'Past'}</span></td>
       <td><span class="status-badge status-${ev.is_published?'confirmed':'draft'}">${ev.is_published?'Published':'Hidden'}</span></td>
@@ -1441,7 +1441,7 @@ $user = requireRole('admin');
     currentFormType = formType;
     currentFormId = formId;
     const label = formType === 'volunteer' ? 'Volunteer Sign-Up' : 'Performer Application';
-    document.getElementById('formBuilderTitle').textContent = (formId ? 'Edit' : 'Create') + ' — ' + label;
+    document.getElementById('formBuilderTitle').textContent = (formId ? 'Edit' : 'Create') + ': ' + label;
     document.getElementById('formBuilderMsg').style.display = 'none';
     document.getElementById('fbEventId').value = eventId;
     document.getElementById('fbFormType').value = formType;
@@ -1473,7 +1473,7 @@ $user = requireRole('admin');
   function renderQuestionsList(questions) {
     const el = document.getElementById('questionsList');
     if (!questions.length) {
-      el.innerHTML = '<p class="empty-state">No questions yet — this form just collects a name/sign-up.</p>';
+      el.innerHTML = '<p class="empty-state">No questions yet. This form just collects a name/sign-up.</p>';
       return;
     }
     el.innerHTML = `<table class="data-table"><thead><tr><th>#</th><th>Question</th><th>Type</th><th>Required</th><th>Limits</th><th>Actions</th></tr></thead>
@@ -1481,8 +1481,8 @@ $user = requireRole('admin');
     <td>${q.display_order || i+1}</td>
     <td>${esc(q.question_text)}</td>
     <td><span style="font-size:.8rem;background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:99px">${q.input_type}</span></td>
-    <td>${q.is_required ? '✓' : '—'}</td>
-    <td style="font-size:.8rem;color:#6b7280">${q.word_limit>0?q.word_limit+' words':''}${q.char_limit>0?(q.word_limit>0?', ':'')+q.char_limit+' chars':''||'—'}</td>
+    <td>${q.is_required ? '✓' : '-'}</td>
+    <td style="font-size:.8rem;color:#6b7280">${q.word_limit>0?q.word_limit+' words':''}${q.char_limit>0?(q.word_limit>0?', ':'')+q.char_limit+' chars':''||'-'}</td>
     <td class="action-btns">
       <button class="btn-sm btn-outline" onclick="openEditQuestion(${JSON.stringify(q).replace(/"/g,'&quot;')})"><i class="bi bi-pencil"></i></button>
       <button class="btn-sm btn-danger" onclick="deleteQuestion(${q.id})"><i class="bi bi-trash"></i></button>
@@ -1664,7 +1664,7 @@ $user = requireRole('admin');
   }
 
   async function openSubmissions(formId, formTitle) {
-    document.getElementById('submissionsModalTitle').textContent = 'Submissions — ' + formTitle;
+    document.getElementById('submissionsModalTitle').textContent = 'Submissions: ' + formTitle;
     document.getElementById('submissionsTable').innerHTML = '<p class="loading-text">Loading…</p>';
     document.getElementById('formBuilderModal').classList.remove('active');
     openModal('submissionsModal');
@@ -1695,7 +1695,7 @@ $user = requireRole('admin');
         </div>
       </div>
       ${s.answers.length ? `<div class="submission-answers">${s.answers.map(a=>`
-        <div class="submission-qa"><span class="submission-q">${esc(a.question_text)}</span><span class="submission-a">${esc(a.answer_text||'—')}</span></div>
+        <div class="submission-qa"><span class="submission-q">${esc(a.question_text)}</span><span class="submission-a">${esc(a.answer_text||'-')}</span></div>
       `).join('')}</div>` : ''}
       ${s.admin_notes?`<div style="font-size:.82rem;color:#6b7280;padding:6px 0;border-top:1px solid var(--border);margin-top:8px"><i class="bi bi-chat-left-text"></i> ${esc(s.admin_notes)}</div>`:''}
     </div>
@@ -1737,9 +1737,9 @@ $user = requireRole('admin');
     <tbody>${allPosts.map(p => `<tr>
       <td><strong>${esc(p.title)}</strong></td>
       <td><span class="badge badge-${p.post_type}">${p.post_type}</span></td>
-      <td>${esc(p.author_name||'—')}</td>
+      <td>${esc(p.author_name||'-')}</td>
       <td><span class="status-badge status-${p.is_published?'confirmed':'draft'}">${p.is_published?'Published':'Draft'}</span></td>
-      <td>${p.created_at?.slice(0,10)||'—'}</td>
+      <td>${p.created_at?.slice(0,10)||'-'}</td>
       <td class="action-btns">
         <button class="btn-sm btn-outline" onclick="editPost(${p.id})"><i class="bi bi-pencil"></i></button>
         <button class="btn-sm btn-danger" onclick="deletePost(${p.id})"><i class="bi bi-trash"></i></button>
@@ -1845,8 +1845,8 @@ $user = requireRole('admin');
   </tr></thead><tbody>${allMembers.map(m => `<tr>
     <td>${m.photo_path ? `<img src="${esc(m.photo_path)}" style="width:40px;height:40px;object-fit:cover;border-radius:50%;border:2px solid var(--gold)" onerror="this.style.display='none'"/>` : '<span style="width:40px;height:40px;background:#f3f4f6;border-radius:50%;display:inline-flex;align-items:center;justify-content:center"><i class="bi bi-person" style="color:#9ca3af"></i></span>'}</td>
     <td><strong>${esc(m.name_english)}</strong></td>
-    <td>${esc(m.name_tamil||'—')}</td>
-    <td>${esc(m.role_english||'—')}</td>
+    <td>${esc(m.name_tamil||'-')}</td>
+    <td>${esc(m.role_english||'-')}</td>
     <td>${m.display_order}</td>
     <td class="action-btns">
       <button class="btn-sm btn-outline" onclick="openEditMember(${m.id})"><i class="bi bi-pencil"></i></button>
@@ -1976,7 +1976,7 @@ $user = requireRole('admin');
     <td><i class="bi ${esc(t.icon)}"></i> <code style="font-size:.75rem">${esc(t.icon)}</code></td>
     <td><strong>${esc(t.currency)}${parseFloat(t.price).toFixed(2)}</strong><span style="color:var(--text-muted);font-size:.8rem">/yr</span></td>
     <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.description)}</td>
-    <td>${t.is_featured ? '<span class="role-badge role-admin">★ Featured</span>' : '—'}</td>
+    <td>${t.is_featured ? '<span class="role-badge role-admin">★ Featured</span>' : '-'}</td>
     <td>${t.display_order}</td>
     <td class="action-btns">
       <button class="btn-sm btn-outline" onclick="openEditTier(${t.id})"><i class="bi bi-pencil"></i></button>
@@ -2435,12 +2435,12 @@ $user = requireRole('admin');
     },
     {
       key: 'home_welcome_tamil',
-      label: 'Welcome Text — Tamil',
+      label: 'Welcome Text (Tamil)',
       icon: 'bi-translate'
     },
     {
       key: 'home_welcome_english',
-      label: 'Welcome Text — English',
+      label: 'Welcome Text (English)',
       icon: 'bi-type'
     },
     {
@@ -2476,17 +2476,17 @@ $user = requireRole('admin');
     },
     {
       key: 'membership_benefit_events',
-      label: 'Benefit — Events',
+      label: 'Benefit: Events',
       icon: 'bi-ticket-perforated'
     },
     {
       key: 'membership_benefit_movies',
-      label: 'Benefit — Movies',
+      label: 'Benefit: Movies',
       icon: 'bi-film'
     },
     {
       key: 'membership_benefit_voting',
-      label: 'Benefit — Voting Rights',
+      label: 'Benefit: Voting Rights',
       icon: 'bi-person-check'
     },
     {
@@ -2668,9 +2668,9 @@ $user = requireRole('admin');
       <td><strong>${esc(u.first_name+' '+u.last_name)}</strong>${u.invite_pending==1?'<br><span class="status-badge status-pending" style="white-space:nowrap">Invite pending</span>':''}</td>
       <td>${esc(u.email)}</td>
       <td>${[u.role].concat(safeParseRoles(u.extra_roles)).map(r=>`<span class="role-badge role-${r.replace(/_/g,'-')}" style="font-size:.75rem;margin-right:2px">${{non_member:'Non-Member',member:'Member',social_media:'Social Media',membership_coordinator:'Membership Coord.',cultural_coordinator:'Cultural Coord.',sports_coordinator:'Sports Coord.',coordinator:'Coordinator',admin:'Admin'}[r]||r}</span>`).join('')}</td>
-      <td>${esc(u.membership_number||'—')}</td>
-      <td>${u.membership_expiry||'—'}</td>
-      <td>${u.created_at?.slice(0,10)||'—'}</td>
+      <td>${esc(u.membership_number||'-')}</td>
+      <td>${u.membership_expiry||'-'}</td>
+      <td>${u.created_at?.slice(0,10)||'-'}</td>
       <td class="action-btns">
         ${u.invite_pending==1?`<button class="btn-sm btn-outline" title="Resend invite" onclick="resendInvite(${u.id})"><i class="bi bi-send"></i></button>`:''}
         <button class="btn-sm btn-outline" onclick="editUser(${u.id})"><i class="bi bi-pencil"></i></button>
@@ -2932,12 +2932,12 @@ $user = requireRole('admin');
     }
     el.innerHTML = `<table class="data-table"><thead><tr><th>Buyer</th><th>Event</th><th>Tickets</th><th>Qty</th><th>Amount</th><th>Date</th><th>Site Account</th></tr></thead>
     <tbody>${rows.map(p => `<tr>
-      <td><strong>${esc(p.buyer_name || '—')}</strong><br><small>${esc(p.buyer_email)}</small></td>
+      <td><strong>${esc(p.buyer_name || '-')}</strong><br><small>${esc(p.buyer_email)}</small></td>
       <td>${esc(p.event)}</td>
-      <td>${esc(p.details || '—')}</td>
+      <td>${esc(p.details || '-')}</td>
       <td>${p.quantity}</td>
       <td>${money(p.amount || 0)}</td>
-      <td style="white-space:nowrap">${esc(p.bought_at?.slice(0,10) || '—')}</td>
+      <td style="white-space:nowrap">${esc(p.bought_at?.slice(0,10) || '-')}</td>
       <td>${p.has_account
         ? '<span class="status-badge status-confirmed">Linked</span>'
         : '<span class="status-badge status-pending">No account</span>'}</td>
@@ -2992,14 +2992,14 @@ $user = requireRole('admin');
     el.innerHTML = `<table class="data-table"><thead><tr><th>Member</th><th>Membership #</th><th>Event</th><th>Date</th><th>Type</th><th>Qty</th><th>Total</th><th>Status</th><th>Purchased</th><th>Actions</th></tr></thead>
     <tbody>${tix.map(t => `<tr>
       <td><strong>${esc(t.member_name)}</strong><br><small>${esc(t.member_email)}</small></td>
-      <td>${esc(t.membership_number||'—')}</td>
+      <td>${esc(t.membership_number||'-')}</td>
       <td>${esc(t.event_title)}</td>
-      <td>${t.event_date||'—'}</td>
+      <td>${t.event_date||'-'}</td>
       <td><span class="badge badge-${t.ticket_type}">${t.ticket_type}</span></td>
       <td>${t.quantity}</td>
       <td>$${parseFloat(t.total_price||0).toFixed(2)}</td>
       <td><span class="status-badge status-${t.status}">${t.status}</span></td>
-      <td>${t.purchase_date?.slice(0,10)||'—'}</td>
+      <td>${t.purchase_date?.slice(0,10)||'-'}</td>
       <td>
         ${t.status!=='confirmed'?`<button class="btn-sm btn-outline" onclick="updateTicketStatus(${t.id},'confirmed')">Confirm</button>`:''}
         ${t.status!=='cancelled'?`<button class="btn-sm btn-danger"  onclick="updateTicketStatus(${t.id},'cancelled')">Cancel</button>`:''}
@@ -3138,7 +3138,7 @@ $user = requireRole('admin');
   });
 
   document.getElementById('regenWebhookBtn')?.addEventListener('click', async () => {
-    if (!confirm('Regenerate the webhook URL? The old URL will stop working — you must update it in Zapier.'))
+    if (!confirm('Regenerate the webhook URL? The old URL will stop working, so you must update it in Zapier.'))
       return;
     const d = await api('zeffy_regenerate_webhook');
     if (d.success) {
@@ -3207,7 +3207,7 @@ $user = requireRole('admin');
     const sel = document.getElementById('activateMemTierId');
     if (sel) {
       sel.innerHTML = '<option value="">Select tier…</option>' +
-        memTiers.map(t => `<option value="${t.id}" data-price="${t.price}">${esc(t.name)} — $${t.price}/yr</option>`)
+        memTiers.map(t => `<option value="${t.id}" data-price="${t.price}" data-name="${escAttr(t.name)}">${esc(t.name)} ($${t.price}/yr)</option>`)
         .join('');
     }
 
@@ -3244,9 +3244,9 @@ $user = requireRole('admin');
       return `<tr>
         <td><strong>${esc(u.first_name + ' ' + u.last_name)}</strong></td>
         <td>${esc(u.email)}</td>
-        <td><small>${esc(u.membership_number || '—')}</small></td>
+        <td><small>${esc(u.membership_number || '-')}</small></td>
         <td><span class="mem-status-pill mem-status-pill-${status}">${status}</span></td>
-        <td>${u.membership_expiry || '—'}</td>
+        <td>${u.membership_expiry || '-'}</td>
         <td style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="btn-sm btn-primary" onclick="openActivateMem(${u.id},'${esc(u.first_name)} ${esc(u.last_name)}',${isActive})">
             <i class="bi bi-${isActive ? 'arrow-repeat' : 'award'}"></i> ${isActive ? 'Renew' : 'Activate'}
@@ -3270,11 +3270,11 @@ $user = requireRole('admin');
       <td><strong>${esc(m.member_name)}</strong><br><small>${esc(m.member_email)}</small></td>
       <td>${esc(m.tier_name || 'Standard')}</td>
       <td>$${parseFloat(m.price_paid||0).toFixed(2)}</td>
-      <td>${m.started_at || '—'}</td>
-      <td>${m.expires_at || '—'}</td>
+      <td>${m.started_at || '-'}</td>
+      <td>${m.expires_at || '-'}</td>
       <td>${parseInt(m.is_recurring) ? 'Yes' : 'No'}</td>
       <td><span class="mem-status-pill mem-status-pill-${m.status}">${m.status}</span></td>
-      <td><small>${esc(m.notes || '—')}</small></td>
+      <td><small>${esc(m.notes || '-')}</small></td>
     </tr>`).join('')}</tbody></table>`;
   }
 
@@ -3310,7 +3310,7 @@ $user = requireRole('admin');
   document.getElementById('confirmActivateMemBtn')?.addEventListener('click', async () => {
     const tierId = document.getElementById('activateMemTierId').value;
     const tierOpt = document.querySelector(`#activateMemTierId option[value="${tierId}"]`);
-    const tierName = tierOpt ? tierOpt.textContent.split(' — ')[0] : '';
+    const tierName = tierOpt ? tierOpt.dataset.name : '';
     const data = {
       user_id: parseInt(document.getElementById('activateMemUserId').value),
       tier_id: parseInt(tierId) || 0,

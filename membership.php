@@ -62,8 +62,8 @@ async function loadMyMembership() {
     <div class="mem-detail-grid">
       <div class="mem-detail-item"><label>Plan</label><strong>${esc(m.tier_name||'Standard')}</strong></div>
       <div class="mem-detail-item"><label>Amount Paid</label><strong>$${parseFloat(m.price_paid||0).toFixed(2)}/year</strong></div>
-      <div class="mem-detail-item"><label>Started</label><strong>${m.started_at||'—'}</strong></div>
-      <div class="mem-detail-item"><label>Expires</label><strong>${m.expires_at||'—'}</strong></div>
+      <div class="mem-detail-item"><label>Started</label><strong>${m.started_at||'-'}</strong></div>
+      <div class="mem-detail-item"><label>Expires</label><strong>${m.expires_at||'-'}</strong></div>
     </div>
     <p style="font-size:.85rem;color:#6b7280;margin-top:16px"><i class="bi bi-info-circle"></i> To renew or cancel your membership, visit <a href="https://www.zeffy.com" target="_blank" style="color:#d4a73a">Zeffy</a> or contact us at <a href="mailto:ottawatamilsangam@gmail.com" style="color:#d4a73a">ottawatamilsangam@gmail.com</a>.</p>`;
 }
@@ -158,7 +158,7 @@ loadMyMembership();
         <div class="cta-note"><?= getSiteContent('membership_cta_note') ?></div>
         <?php if (!$currentUser): ?>
         <p style="margin-top:12px;font-size:.9rem;color:rgba(255,255,255,0.85)">
-          Already purchased? <a href="#" id="loginToActivate" style="color:var(--gold,#d4a73a);font-weight:600">Log in to your account</a> — we'll automatically verify your purchase from Zeffy.
+          Already purchased? <a href="#" id="loginToActivate" style="color:var(--gold,#d4a73a);font-weight:600">Log in to your account</a> and we'll automatically verify your purchase from Zeffy.
         </p>
         <?php elseif (!isAdmin($currentUser) && !isCoordinator($currentUser)): ?>
         <!-- Zeffy verification for logged-in non-members -->
@@ -168,7 +168,7 @@ loadMyMembership();
             <strong>Already purchased on Zeffy?</strong>
           </div>
           <p>Zeffy purchases activate your membership automatically, usually within a minute of paying.
-             If you just paid and aren't active yet — or used a different email on Zeffy — enter it below and re-check.</p>
+             If you just paid and aren't active yet, or used a different email on Zeffy, enter it below and re-check.</p>
           <div id="zeffyVerifyMsg" class="panel-alert" style="display:none;margin-bottom:12px"></div>
           <div class="zeffy-email-row">
             <div>

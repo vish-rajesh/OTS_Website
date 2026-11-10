@@ -9,7 +9,7 @@ $isMember = isActiveMember($user);
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-  <title>My Dashboard — Ottawa Tamil Sangam</title>
+  <title>My Dashboard | Ottawa Tamil Sangam</title>
   <link rel="stylesheet" href="styles.css"/>
   <link rel="stylesheet" href="admin_styles.css"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
@@ -65,21 +65,21 @@ $isMember = isActiveMember($user);
         <div class="stat-card-panel">
           <i class="bi bi-ticket-perforated stat-icon"></i>
           <div>
-            <p class="stat-num" id="stat-tickets">—</p>
+            <p class="stat-num" id="stat-tickets">-</p>
             <p class="stat-label">Total Tickets</p>
           </div>
         </div>
         <div class="stat-card-panel">
           <i class="bi bi-calendar-check stat-icon"></i>
           <div>
-            <p class="stat-num" id="stat-events">—</p>
+            <p class="stat-num" id="stat-events">-</p>
             <p class="stat-label">Events Attended</p>
           </div>
         </div>
         <div class="stat-card-panel">
           <i class="bi bi-award stat-icon"></i>
           <div>
-            <p class="stat-num" id="stat-plan">—</p>
+            <p class="stat-num" id="stat-plan">-</p>
             <p class="stat-label">Membership Plan</p>
           </div>
         </div>
@@ -231,7 +231,7 @@ async function loadOverview() {
             <td>${esc(t.ticket_type||'General')}</td>
             <td>${t.quantity}</td>
             <td>${t.currency} $${parseFloat(t.amount||0).toFixed(2)}</td>
-            <td>${t.bought_at ? t.bought_at.slice(0,10) : '—'}</td>
+            <td>${t.bought_at ? t.bought_at.slice(0,10) : '-'}</td>
           </tr>`).join('')}
         </tbody></table>`;
     }
@@ -265,7 +265,7 @@ async function loadOverview() {
             <td>${esc(t.ticket_type||'Regular')}</td>
             <td>${t.quantity||1}</td>
             <td>$${parseFloat(t.total_price||0).toFixed(2)}</td>
-            <td>${t.purchase_date ? t.purchase_date.slice(0,10) : '—'}</td>
+            <td>${t.purchase_date ? t.purchase_date.slice(0,10) : '-'}</td>
           </tr>`).join('')}
         </tbody></table>`;
     }
@@ -289,7 +289,7 @@ async function loadTickets() {
             <td>${t.quantity||1}</td>
             <td>$${parseFloat(t.total_price||0).toFixed(2)}</td>
             <td><span class="status-badge status-${(t.status||'active').toLowerCase()}">${t.status||'active'}</span></td>
-            <td>${t.purchase_date ? t.purchase_date.slice(0,10) : '—'}</td>
+            <td>${t.purchase_date ? t.purchase_date.slice(0,10) : '-'}</td>
           </tr>`).join('')}
         </tbody></table>`;
     }
@@ -335,7 +335,7 @@ function renderZeffyTickets(purchases) {
         <td>${p.quantity}</td>
         <td>${p.currency} $${parseFloat(p.amount||0).toFixed(2)}</td>
         <td><span class="status-badge status-${(p.status||'').toLowerCase()}">${p.status||'completed'}</span></td>
-        <td>${p.bought_at ? p.bought_at.slice(0,10) : '—'}</td>
+        <td>${p.bought_at ? p.bought_at.slice(0,10) : '-'}</td>
       </tr>`).join('')}
     </tbody></table>
     <p class="table-footer">${purchases.length} purchase${purchases.length !== 1 ? 's' : ''} from Zeffy</p>`;
@@ -413,11 +413,11 @@ async function loadMembership() {
       </div>
       <div class="mem-detail-item">
         <label>Started</label>
-        <strong>${m.started_at || '—'}</strong>
+        <strong>${m.started_at || '-'}</strong>
       </div>
       <div class="mem-detail-item">
         <label>Expires</label>
-        <strong>${m.expires_at || '—'}</strong>
+        <strong>${m.expires_at || '-'}</strong>
       </div>
     </div>
     <p style="font-size:.85rem;color:#6b7280;margin-top:16px"><i class="bi bi-info-circle"></i> To renew or cancel your membership, visit <a href="https://www.zeffy.com" target="_blank" style="color:var(--gold,#d4a73a)">Zeffy</a> or contact us at <a href="mailto:ottawatamilsangam@gmail.com" style="color:var(--gold,#d4a73a)">ottawatamilsangam@gmail.com</a>.</p>`;

@@ -338,7 +338,7 @@ include_once "header.php";
               <div class="ticket-badge"><i class="bi bi-award"></i><span>Member Price</span></div>
               <div class="ticket-price"><span class="currency">$</span><span
                   class="amount"><?= number_format($singleEvent['member_price'], 2) ?></span></div>
-              <h3>General Admission — MEMBER</h3>
+              <h3>General Admission (Member)</h3>
               <p>You're getting the discounted member rate.</p>
               <p class="ticket-note" style="color:#065f46"><i class="bi bi-check-circle-fill"></i> Member pricing applied to your account</p>
             </div>
@@ -352,7 +352,7 @@ include_once "header.php";
               <div class="ticket-badge"><i class="bi bi-award"></i><span>Member Price</span></div>
               <div class="ticket-price"><span class="currency">$</span><span
                   class="amount"><?= number_format($singleEvent['member_price'], 2) ?></span></div>
-              <h3>General Admission — MEMBER</h3>
+              <h3>General Admission (Member)</h3>
               <p>Discounted price for Ottawa Tamil Sangam members.</p>
               <a href="membership.php" class="btn-join-prompt">
                 <i class="bi bi-arrow-right-circle"></i> Join to get this price
@@ -364,7 +364,7 @@ include_once "header.php";
               <div class="ticket-badge"><i class="bi bi-ticket-perforated"></i><span>Regular Price</span></div>
               <div class="ticket-price"><span class="currency">$</span><span
                   class="amount"><?= number_format($singleEvent['regular_price'], 2) ?></span></div>
-              <h3>General Admission — NON-MEMBER</h3>
+              <h3>General Admission (Non-Member)</h3>
               <p>Full price for non-members.</p>
               <?php if ($singleEvent['member_price'] && $singleEvent['regular_price']): ?>
               <p class="ticket-note membership-prompt"><i class="bi bi-arrow-right-circle"></i> Save
@@ -475,7 +475,7 @@ include_once "header.php";
             ? `<div class="pf-answers-recap">${sub.answers.map(a=>`
                 <div class="pf-answers-recap-row">
                   <span class="pf-answers-recap-q">${esc(a.question_text)}</span>
-                  <span class="pf-answers-recap-a">${esc(a.answer_text||'—')}</span>
+                  <span class="pf-answers-recap-a">${esc(a.answer_text||'-')}</span>
                 </div>`).join('')}</div>`
             : '';
           document.getElementById('publicFormContent').innerHTML = `
@@ -515,7 +515,7 @@ include_once "header.php";
             questionsHtml += `<div class="pf-options">${opts.map(o => `<label class="pf-option-label"><input type="radio" name="${fieldId}" value="${escAttr(o)}" ${q.is_required?'required':''}/>${esc(o)}</label>`).join('')}</div>`;
           } else if (q.input_type === 'select') {
             const opts = q.options || [];
-            questionsHtml += `<select id="${fieldId}" name="${fieldId}" class="pf-field" ${q.is_required?'required':''}><option value="">— Select an option —</option>${opts.map(o=>`<option value="${escAttr(o)}">${esc(o)}</option>`).join('')}</select>`;
+            questionsHtml += `<select id="${fieldId}" name="${fieldId}" class="pf-field" ${q.is_required?'required':''}><option value="">Select an option</option>${opts.map(o=>`<option value="${escAttr(o)}">${esc(o)}</option>`).join('')}</select>`;
           } else if (q.input_type === 'checkbox') {
             const opts = q.options || [];
             questionsHtml += `<div class="pf-options">${opts.map(o => `<label class="pf-option-label"><input type="checkbox" name="${fieldId}" value="${escAttr(o)}"/>${esc(o)}</label>`).join('')}</div>`;

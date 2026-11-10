@@ -65,7 +65,7 @@ function requireRole(array|string $roles): array {
     $user = requireLogin();
     if (!userHasRole($user, $roles)) {
         http_response_code(403);
-        die('<h1>403 — Access Denied</h1><p>You do not have permission to view this page.</p>');
+        die('<h1>403: Access Denied</h1><p>You do not have permission to view this page.</p>');
     }
     return $user;
 }
