@@ -44,6 +44,13 @@ include_once "header.php";
       </div>
 
       <div class="container">
+        <!-- Videos & Links (loaded via JS). Shown before the photos so they
+             don't get buried at the bottom of a long gallery. -->
+        <div id="eventMediaSection" style="display:none;margin-top:28px">
+          <h3 style="margin-bottom:16px;font-size:1.15rem;font-weight:700"><i class="bi bi-play-btn"></i> Videos &amp; Links</h3>
+          <div id="eventMediaGrid"></div>
+        </div>
+
         <div class="gallery-count-bar">
           <span id="galleryCount" class="gallery-count">Loading photos…</span>
           <span class="past-event-badge"><i class="bi bi-archive"></i> Past Event</span>
@@ -59,12 +66,6 @@ include_once "header.php";
           <div class="no-photos-icon"><i class="bi bi-camera"></i></div>
           <h3>No photos yet for this event</h3>
           <p>Photos from this event will be added soon. Check back later!</p>
-        </div>
-
-        <!-- Videos & Links (loaded via JS) -->
-        <div id="eventMediaSection" style="display:none;margin-top:32px">
-          <h3 style="margin-bottom:16px;font-size:1.15rem;font-weight:700"><i class="bi bi-play-btn"></i> Videos &amp; Links</h3>
-          <div id="eventMediaGrid"></div>
         </div>
 
         <!-- Event description -->
