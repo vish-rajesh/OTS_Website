@@ -3324,27 +3324,55 @@ main > .registration-cta {
 }
 
 .media-video-wrap {
+  display: block;
   border-radius: 12px;
   overflow: hidden;
   background: #000;
   box-shadow: var(--shadow-sm);
+  text-decoration: none;
+  transition: transform .2s, box-shadow .2s;
 }
+.media-video-wrap:hover { transform: translateY(-3px); box-shadow: var(--shadow-md, 0 8px 24px rgba(0,0,0,.18)); }
 
-.media-video-wrap iframe {
+.media-video-thumb {
+  position: relative;
   display: block;
-  width: 100%;
   aspect-ratio: 16 / 9;
-  border: none;
+  background: #111;
 }
+.media-video-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* hqdefault is 4:3 with black bars; cropping to 16:9 hides them */
+  display: block;
+}
+.media-video-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 68px;
+  height: 48px;
+  transform: translate(-50%, -50%);
+  border-radius: 14px;
+  background: rgba(0,0,0,.7);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  transition: background .2s;
+}
+.media-video-wrap:hover .media-video-play { background: #ff0000; }
 
 .media-video-label {
   background: #111;
   color: #e5e7eb;
   margin: 0;
-  padding: 8px 12px;
+  padding: 10px 12px;
   font-size: .85rem;
   font-weight: 500;
 }
+.media-video-label .bi-youtube { color: #ff4d4d; margin-right: 4px; }
 
 .media-links-list {
   display: flex;

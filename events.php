@@ -193,17 +193,20 @@ include_once "header.php";
         if (youtubeItems.length) {
           html += `<div class="media-video-grid">${youtubeItems.map(m => {
             const ytId = (m.url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|v\/)|youtu\.be\/)([^&\s?]+)/) || [])[1] || '';
-            return `<div class="media-video-wrap">
-              <iframe
-                src="https://www.youtube.com/embed/${escAttr(ytId)}"
-                title="${escAttr(m.label || 'YouTube Video')}"
-                frameborder="0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowfullscreen
-                loading="lazy">
-              </iframe>
-              ${m.label ? `<p class="media-video-label">${esc(m.label)}</p>` : ''}
-            </div>`;
+            // A thumbnail that opens the video on YouTube. Embedded players can show
+            // "Video unavailable" (e.g. when YouTube blocks the site's address), but
+            // the thumbnail and the YouTube page always work.
+            const watchUrl = ytId ? `https://www.youtube.com/watch?v=${encodeURIComponent(ytId)}` : m.url;
+            const title = m.label || 'Watch on YouTube';
+            return `<a class="media-video-wrap" href="${escAttr(watchUrl)}" target="_blank" rel="noopener"
+                       aria-label="${escAttr(title)} (opens YouTube)">
+              <span class="media-video-thumb">
+                ${ytId ? `<img src="https://i.ytimg.com/vi/${encodeURIComponent(ytId)}/hqdefault.jpg"
+                     alt="" loading="lazy" onerror="this.remove()">` : ''}
+                <span class="media-video-play"><i class="bi bi-play-fill"></i></span>
+              </span>
+              <p class="media-video-label"><i class="bi bi-youtube"></i> ${esc(title)}</p>
+            </a>`;
           }).join('')}</div>`;
         }
 
