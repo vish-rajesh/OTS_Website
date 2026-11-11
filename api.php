@@ -750,7 +750,7 @@ try {
                 </tr>
               </table>
               <hr style="border:none;border-top:1px solid #e5e7eb;margin:0 0 20px"/>
-              <h3 style="color:#333;font-family:Georgia,serif;font-size:1rem;margin-bottom:10px">Message</h3>
+              <h3 style="color:#333;font-family:Georgia,'Baloo Thambi 2',serif;font-size:1rem;margin-bottom:10px">Message</h3>
               <p style="background:#faf8f3;border-left:3px solid #d4a73a;padding:16px 20px;border-radius:0 8px 8px 0;white-space:pre-wrap">{$msgHtml}</p>
 HTML);
             // Add Reply-To header so admin can reply directly

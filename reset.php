@@ -113,7 +113,7 @@ include_once 'header.php';
 .reset-icon { font-size: 3rem; color: var(--maroon,#6b0f1a); margin-bottom: 16px; }
 .reset-card h2 {
   color: var(--maroon, #6b0f1a);
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Cormorant Garamond', "Baloo Thambi 2", Georgia, serif;
   margin-bottom: 10px;
 }
 .reset-card .form-group { text-align: left; }

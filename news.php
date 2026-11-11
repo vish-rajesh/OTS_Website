@@ -35,7 +35,7 @@
   margin-bottom: 12px;
 }
 .post-card-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Cormorant Garamond', "Baloo Thambi 2", Georgia, serif;
   font-size: 1.3rem;
   font-weight: 700;
   color: var(--maroon, #6b0f1a);

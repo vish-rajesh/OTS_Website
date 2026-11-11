@@ -293,14 +293,15 @@ function mailBody(string $heading, string $bodyHtml): string {
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
   <title>{$heading}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@400;600;700&display=swap" rel="stylesheet"/>
   <style>
-    body { margin:0; padding:0; background:#f5f5f0; font-family:Inter,Arial,sans-serif; }
+    body { margin:0; padding:0; background:#f5f5f0; font-family:Inter,'Baloo Thambi 2',Arial,sans-serif; }
     .wrap { max-width:600px; margin:40px auto; border-radius:12px; overflow:hidden; box-shadow:0 4px 24px rgba(107,15,26,.12); }
     .hdr  { background:linear-gradient(135deg,#6b0f1a 0%,#8b1f2a 100%); padding:32px 40px; text-align:center; }
-    .hdr h1 { color:#d4a73a; font-family:Georgia,serif; font-size:1.5rem; margin:0 0 4px; }
+    .hdr h1 { color:#d4a73a; font-family:Georgia,'Baloo Thambi 2',serif; font-size:1.5rem; margin:0 0 4px; }
     .hdr p  { color:rgba(255,255,255,.7); font-size:.85rem; margin:0; }
     .body { background:#ffffff; padding:40px; color:#333; line-height:1.7; }
-    .body h2 { color:#6b0f1a; font-family:Georgia,serif; margin-top:0; }
+    .body h2 { color:#6b0f1a; font-family:Georgia,'Baloo Thambi 2',serif; margin-top:0; }
     .body p  { color:#4a4a4a; }
     .btn  { display:inline-block; background:#6b0f1a; color:#ffffff!important; text-decoration:none;
             padding:14px 32px; border-radius:8px; font-weight:700; margin:20px 0; font-size:.95rem; }
