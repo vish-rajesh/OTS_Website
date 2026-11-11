@@ -1,16 +1,20 @@
 <?php
 /**
- * Hourly job: create accounts for new Zeffy buyers, send welcome emails and
- * one-week reminders, and expire memberships whose year is up.
+ * Hourly job: pull new payments from the Zeffy API, then create accounts for new
+ * Zeffy buyers, send welcome emails and one-week reminders, and expire
+ * memberships whose year is up.
  *
  * cPanel cron (every hour):
  *   /usr/local/bin/php $HOME/public_html/cron/auto_accounts.php
  *
- * Does nothing but expire memberships until an admin turns automatic accounts on
- * (Admin → Memberships). Options:
+ * The Zeffy pull always runs (it never sends email). Accounts and emails wait until
+ * an admin turns automatic accounts on (Admin → Memberships). Options:
  *   --dry-run   show who would get an account, change nothing
  *   --force     run even while switched off (testing only: ignored unless
  *               MAIL_PROVIDER is 'log', so it can never send real email)
+ *   --zeffy-full re-read every Zeffy payment (normally the last 45 days, plus
+ *               everything once a day)
+ *   --no-zeffy  skip the Zeffy pull
  */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 
@@ -27,5 +31,10 @@ if (in_array('--dry-run', $argv, true)) {
     exit;
 }
 
+if (!in_array('--no-zeffy', $argv, true) && (getSetting('zeffy_api_key', '') !== '' || ZEFFY_API_KEY !== '')) {
+    $sync = zeffyApiSync($db, in_array('--zeffy-full', $argv, true));
+    echo date('Y-m-d H:i:s') . ' zeffy ' . json_encode($sync) . "\n";
+}
+
 $result = autoAccountsRun($db, in_array('--force', $argv, true));
-echo date('Y-m-d H:i:s') . ' ' . json_encode($result) . "\n";
+echo date('Y-m-d H:i:s') . ' accounts ' . json_encode($result) . "\n";

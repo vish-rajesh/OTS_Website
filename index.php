@@ -228,7 +228,7 @@ document.querySelectorAll('.fade-in').forEach(el => obs.observe(el));
 #homeWelcomeSection > h2:first-child,
 #welcomeTamil,
 #welcomeTamil * {
-  font-family: "Tiro Tamil", "Noto Sans Tamil", Georgia, serif;
+  font-family: "Baloo Thambi 2", Georgia, sans-serif;
 }
 #welcomeTamil {
   line-height: 1.95;
@@ -242,10 +242,6 @@ document.querySelectorAll('.fade-in').forEach(el => obs.observe(el));
   transition: box-shadow .15s, transform .15s;
 }
 
-.post-card:hover {
-  box-shadow: 0 4px 20px rgba(0, 0, 0, .1);
-  transform: translateY(-2px);
-}
 
 .post-img {
   width: 100%;
@@ -402,7 +398,7 @@ document.querySelectorAll('.fade-in').forEach(el => obs.observe(el));
   min-width: 180px;
   padding: 28px 24px;
   color: var(--maroon, #6b0f1a);
-  font-family: "Cormorant Garamond", Georgia, serif;
+  font-family: "Cormorant Garamond", "Baloo Thambi 2", Georgia, serif;
   font-size: 1.5rem;
   font-weight: 700;
   line-height: 1.25;

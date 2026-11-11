@@ -16,7 +16,7 @@ $user = requireRole('admin');
   <link rel="stylesheet" href="admin_styles.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet" />
 </head>
@@ -303,7 +303,7 @@ $user = requireRole('admin');
             delivered to this address.</p>
           <div class="form-group" style="margin-top:12px">
             <label>Recipient Email Address</label>
-            <input type="email" id="contactRecipientEmail" placeholder="ottawatamilsangam@gmail.com"
+            <input type="email" id="contactRecipientEmail" placeholder="admin@ottawatamilsangam.com"
               style="max-width:360px" />
           </div>
           <button class="btn-primary" id="saveContactEmailBtn" style="margin-top:8px"><i class="bi bi-floppy"></i>
@@ -436,22 +436,36 @@ $user = requireRole('admin');
 
           <!-- Automatic updates -->
           <h5 style="font-size:.92rem;color:#1f2937;margin:0 0 6px"><i class="bi bi-lightning-charge-fill"
-              style="color:#d4a73a"></i> Automatic updates</h5>
+              style="color:#d4a73a"></i> Automatic updates from Zeffy</h5>
           <p style="font-size:.84rem;color:#6b7280;margin-bottom:12px">
-            Send purchases here the moment they happen so accounts stay current without anyone lifting a finger. In your
-            payment provider's settings, add the address below as a webhook for completed payments.
+            Every hour the site reads new payments from Zeffy and adds them to the buyer's account (or holds them until
+            the buyer has one). Refunded payments are removed. This never sends anyone an email.
           </p>
-          <div class="form-group">
-            <label>Sync address <small>(copy this into your payment provider's webhook settings)</small></label>
-            <div style="display:flex;gap:8px">
-              <input type="text" id="zeffyWebhookUrl" readonly
-                style="flex:1;font-family:monospace;font-size:.82rem;background:#f9fafb" />
-              <button class="btn-outline btn-sm" id="copyWebhookBtn" type="button"><i class="bi bi-clipboard"></i>
-                Copy</button>
-            </div>
-            <small style="color:#9ca3af">Treat this like a password. Regenerate it if it ever gets shared by
-              mistake.</small>
+          <div id="zeffyApiStatus" class="zeffy-api-status">Loading…</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+            <button class="btn-primary btn-sm" id="zeffyApiSyncBtn" type="button"><i class="bi bi-arrow-repeat"></i>
+              Sync from Zeffy now</button>
+            <button class="btn-outline btn-sm" id="zeffyApiFullBtn" type="button"
+              title="Re-read every payment, not just the last 45 days">Re-check all payments</button>
           </div>
+          <div id="zeffyApiMsg" class="panel-alert" style="display:none;margin-top:10px"></div>
+
+          <details style="margin-top:14px">
+            <summary style="cursor:pointer;font-size:.83rem;color:#6b7280">Advanced: instant updates (webhook)</summary>
+            <p style="font-size:.82rem;color:#6b7280;margin:8px 0">Optional. Zeffy can also send each completed payment
+              here the moment it happens. The hourly sync works without it.</p>
+            <div class="form-group">
+              <label>Sync address <small>(Zeffy → Settings → Integrations → Webhooks)</small></label>
+              <div style="display:flex;gap:8px">
+                <input type="text" id="zeffyWebhookUrl" readonly
+                  style="flex:1;font-family:monospace;font-size:.82rem;background:#f9fafb" />
+                <button class="btn-outline btn-sm" id="copyWebhookBtn" type="button"><i class="bi bi-clipboard"></i>
+                  Copy</button>
+              </div>
+              <small style="color:#9ca3af">Treat this like a password. Regenerate it if it ever gets shared by
+                mistake.</small>
+            </div>
+          </details>
 
           <hr style="margin:18px 0;border-color:#eef0f3" />
 
@@ -492,9 +506,9 @@ $user = requireRole('admin');
           <!-- Status -->
           <div id="zeffyStatusBox"
             style="margin-top:18px;padding:12px 16px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;font-size:.84rem;color:#374151;display:flex;gap:24px;flex-wrap:wrap">
-            <span><i class="bi bi-clock-history" style="color:#d4a73a"></i> Last update: <strong
+            <span><i class="bi bi-clock-history" style="color:#d4a73a"></i> Last webhook update: <strong
                 id="zeffyLastReceived">-</strong></span>
-            <span><i class="bi bi-inbox" style="color:#d4a73a"></i> Updates received: <strong
+            <span><i class="bi bi-inbox" style="color:#d4a73a"></i> Webhook updates: <strong
                 id="zeffyTotalReceived">0</strong></span>
             <span><i class="bi bi-hourglass-split" style="color:#d4a73a"></i> Waiting on sign-up: <strong
                 id="zeffyPendingCount">0</strong></span>
@@ -3244,11 +3258,15 @@ $user = requireRole('admin');
       document.getElementById('zeffyFormSlug').value = d.form_slug;
       document.getElementById('zeffySlugPreview').textContent = d.form_slug;
     }
+    renderZeffyApiStatus(d);
     document.getElementById('zeffyLastReceived').textContent = d.last_received || 'Nothing yet';
     document.getElementById('zeffyTotalReceived').textContent = d.total_received ?? 0;
     document.getElementById('zeffyPendingCount').textContent = d.pending_count ?? 0;
     const dot = document.getElementById('zeffyStatusDot');
-    if (d.last_received) {
+    if (d.api_last_sync && !d.api_last_error) {
+      dot.className = 'zeffy-status-dot connected';
+      dot.title = 'Last synced with Zeffy ' + d.api_last_sync + ' (UTC)';
+    } else if (d.last_received) {
       dot.className = 'zeffy-status-dot connected';
       dot.title = 'Last received ' + d.last_received;
     } else {
@@ -3260,6 +3278,53 @@ $user = requireRole('admin');
       document.getElementById('zeffyLastPayload').textContent = d.last_payload;
     }
   }
+
+  function renderZeffyApiStatus(d) {
+    const box = document.getElementById('zeffyApiStatus');
+    if (!box) return;
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    if (!d.api_key_set) {
+      box.innerHTML = '<span class="aa-badge off">Not connected</span> Add the Zeffy API key to the server settings to turn this on.';
+      return;
+    }
+    const r = d.api_last_result;
+    let html = d.api_last_sync
+      ? '<span class="aa-badge on">Connected</span> Last checked <strong>' + esc(d.api_last_sync) + ' (UTC)</strong>'
+      : '<span class="aa-badge on">Connected</span> Not checked yet. Runs hourly once the cron job is added.';
+    if (r) {
+      html += '<br><small>Last check: ' + r.read + ' payments read, ' + r.new + ' new (' + r.added_to_accounts +
+        ' added to accounts, ' + r.waiting_for_account + ' waiting for an account), ' + r.refunds_removed +
+        ' refunds removed, ' + r.not_completed + ' not yet paid.</small>';
+      if (r.refunded_memberships && r.refunded_memberships.length) {
+        html += '<div class="panel-alert alert-error" style="margin-top:8px">Refunded membership still active on: ' +
+          r.refunded_memberships.map(esc).join(', ') + '. End it under Memberships if the refund was meant to cancel it.</div>';
+      }
+    }
+    if (d.api_last_error) html += '<div class="panel-alert alert-error" style="margin-top:8px">' + esc(d.api_last_error) + '</div>';
+    box.innerHTML = html;
+  }
+
+  async function runZeffyApiSync(full) {
+    const msg = document.getElementById('zeffyApiMsg');
+    const btns = [document.getElementById('zeffyApiSyncBtn'), document.getElementById('zeffyApiFullBtn')];
+    btns.forEach(b => b && (b.disabled = true));
+    msg.className = 'panel-alert';
+    msg.style.display = 'block';
+    msg.textContent = 'Reading payments from Zeffy…';
+    const d = await api('zeffy_api_sync', { full: !!full });
+    btns.forEach(b => b && (b.disabled = false));
+    if (d.success) {
+      msg.className = 'panel-alert alert-success';
+      msg.textContent = '✓ ' + d.read + ' payments checked. ' + d.new + ' new: ' + d.added_to_accounts +
+        ' added to accounts, ' + d.waiting_for_account + ' waiting for an account. ' + d.refunds_removed + ' refunds removed.';
+    } else {
+      msg.className = 'panel-alert alert-error';
+      msg.textContent = d.error || 'Sync failed.';
+    }
+    loadZeffySettings();
+  }
+  document.getElementById('zeffyApiSyncBtn')?.addEventListener('click', () => runZeffyApiSync(false));
+  document.getElementById('zeffyApiFullBtn')?.addEventListener('click', () => runZeffyApiSync(true));
 
   document.getElementById('zeffyFormSlug')?.addEventListener('input', function() {
     document.getElementById('zeffySlugPreview').textContent = this.value || 'annual membership';

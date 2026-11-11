@@ -12,7 +12,7 @@
 class ZeffyAPI {
 
     private string $apiKey;
-    private const BASE = 'https://www.zeffy.com/api/v1';
+    private const BASE = 'https://api.zeffy.com/api/v1';
 
     public function __construct(string $apiKey) {
         $this->apiKey = $apiKey;
@@ -319,9 +319,17 @@ function zeffyResolveTier(PDO $db, array $norm): array {
     $label = preg_replace('/^\s*\d+\s*x\s*/i', '', $planText);
     $label = trim((string)preg_replace('/\s*\(.*?\)\s*$/', '', $label));
 
-    // Closest tier by price.
+    // A tier with the same name as the plan wins; otherwise the closest by price.
+    // (The site lists sale prices, Zeffy's text the regular price, so the price
+    // alone can point at the neighbouring plan.)
+    $tiers = $db->query("SELECT id,name,price FROM membership_tiers")->fetchAll();
+    foreach ($tiers as $t) {
+        if ($label !== '' && strcasecmp(trim((string)$t['name']), $label) === 0) {
+            return ['id' => $t['id'], 'name' => $label];
+        }
+    }
     $best = null; $bestDiff = null;
-    foreach ($db->query("SELECT id,name,price FROM membership_tiers")->fetchAll() as $t) {
+    foreach ($tiers as $t) {
         $diff = abs((float)$t['price'] - $matchPrice);
         if ($bestDiff === null || $diff < $bestDiff) { $bestDiff = $diff; $best = $t; }
     }
@@ -437,6 +445,9 @@ function zeffyResyncMembershipPlans(PDO $db): int {
                           WHERE user_id=? AND lower(form_title) LIKE '%membership%'
                           ORDER BY bought_at DESC LIMIT 1");
     foreach ($ms as $m) {
+        // Two plans bought the same day ("Family of 2 + Student") come from two
+        // purchases; re-reading only the latest would drop one. Leave them as they are.
+        if (str_contains((string)$m['tier_name'], '+')) continue;
         $find->execute([$m['user_id']]);
         $row = $find->fetch();
         if (!$row) continue; // no Zeffy source (e.g. manually activated) — leave as is
@@ -813,4 +824,280 @@ function zeffyAdminSetEmail(PDO $db, int $userId, string $email): array {
         'applied' => $applied,
         'message' => "Zeffy email linked. {$applied} purchase" . ($applied === 1 ? '' : 's') . ' added to the account.',
     ];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Hourly pull from the Zeffy API
+//
+//  Reads payments straight from Zeffy (newest first) and feeds each one through
+//  the same path as the webhook and the CSV upload: attach it to a verified
+//  account, or hold it until that person has an account. Never sends email.
+//
+//  - Payments already on the site from a CSV upload are recognised (same email,
+//    amount and event, within a day) and relabelled with the real Zeffy id, so
+//    they are never counted twice.
+//  - Fully refunded payments are removed. Pending ones wait until they succeed.
+//  - Payments without a buyer email (door sales) can't be matched and are skipped.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const ZEFFY_SYNC_RECENT_DAYS = 45;     // hourly runs re-read this window
+const ZEFFY_SYNC_FULL_EVERY  = 82800;  // read everything about once a day (23 h)
+const ZEFFY_SYNC_MAX_PAGES   = 60;     // 100 payments per page
+
+/** GET one page of payments from the Zeffy API. */
+function zeffyApiGetPage(string $key, ?string $cursor): array {
+    $url = 'https://api.zeffy.com/api/v1/payments?limit=100' . ($cursor ? '&starting_after=' . rawurlencode($cursor) : '');
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $key, 'Accept: application/json'],
+        CURLOPT_TIMEOUT        => 30,
+        CURLOPT_SSL_VERIFYPEER => true,
+    ]);
+    $body = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err  = curl_error($ch);
+    if ($err)           return ['ok' => false, 'error' => "Could not reach Zeffy: $err"];
+    if ($code === 401)  return ['ok' => false, 'error' => 'Zeffy rejected the API key (401). Create a new key in Zeffy → Settings → Integrations.'];
+    if ($code === 429)  return ['ok' => false, 'error' => 'Zeffy rate limit reached. The next run will continue.'];
+    if ($code !== 200)  return ['ok' => false, 'error' => "Zeffy API returned HTTP $code."];
+    $j = json_decode((string)$body, true);
+    if (!is_array($j) || !isset($j['data']) || !is_array($j['data'])) {
+        return ['ok' => false, 'error' => 'Unexpected response from the Zeffy API.'];
+    }
+    return ['ok' => true, 'data' => $j['data'], 'has_more' => !empty($j['has_more']), 'next' => $j['next_cursor'] ?? null];
+}
+
+/** True when Zeffy says the whole payment was refunded, or it failed / was cancelled. */
+function zeffyApiIsRefunded(array $p): bool {
+    $rs = strtolower((string)($p['refund_status'] ?? 'none'));
+    if ($rs === 'full' || $rs === 'refunded') return true;
+    return (bool)preg_match('/refund|cancel|fail|void|declin|dispute|chargeback/i', (string)($p['status'] ?? ''));
+}
+
+/**
+ * Turn one Zeffy API payment into the normalized shape the rest of the site uses.
+ * raw_data is laid out like a row of Zeffy's CSV export so purchases from either
+ * source display the same way.
+ */
+function zeffyApiToNorm(array $p, array $regularPlans = []): array {
+    $tz    = new DateTimeZone('America/Toronto');
+    $when  = (new DateTime('@' . (int)($p['created'] ?? time())))->setTimezone($tz);
+    $buyer = is_array($p['buyer'] ?? null) ? $p['buyer'] : [];
+    $title = trim((string)($p['description'] ?? '')) ?: 'Zeffy purchase';
+    $isMembership = strtolower((string)($p['campaign_category'] ?? '')) === 'membership'
+                    || stripos($title, 'membership') !== false;
+
+    // "3x Non-Members, 1x Child" like the export's Details column.
+    $counts = []; $qty = 0;
+    foreach (($p['items'] ?? []) as $it) {
+        $rt = trim((string)($it['rate_title'] ?? ''));
+        // Memberships imported into Zeffy from the old system say "Import - <date>"
+        // instead of a plan, and were paid at the regular price. Name the plan from
+        // Zeffy's own "<Plan> (Regular price $X)" list; "Senior Citizen / Student"
+        // when two plans share that price.
+        if (stripos($rt, 'import') === 0) {
+            $price = rtrim(rtrim(number_format(((int)($it['amount'] ?? 0)) / 100, 2, '.', ''), '0'), '.');
+            $names = array_keys($regularPlans[$price] ?? []);
+            sort($names);
+            $rt = $names ? implode(' / ', $names) . ' (Regular price $' . $price . ')' : '';
+        }
+        $counts[$rt] = ($counts[$rt] ?? 0) + 1;
+        $qty++;
+    }
+    $parts = [];
+    foreach ($counts as $rt => $n) if ($rt !== '') $parts[] = $n . 'x ' . $rt;
+    $details = implode(', ', $parts);
+
+    $amount = round(((int)($p['amount'] ?? 0)) / 100, 2);
+    $raw = [
+        'Payment Date (America/Toronto)' => $when->format('n/j/Y'),
+        'Payment Time (America/Toronto)' => $when->format('g:i A'),
+        'Total Amount'   => (string)$amount,
+        'First Name'     => (string)($buyer['first_name'] ?? ''),
+        'Last Name'      => (string)($buyer['last_name'] ?? ''),
+        'Email'          => (string)($buyer['email'] ?? ''),
+        'Details'        => $details,
+        'Campaign Title' => $title,
+        'Zeffy Payment ID' => (string)($p['id'] ?? ''),
+        'Source'         => 'Zeffy API',
+    ];
+    foreach (($p['buyer_questions'] ?? []) as $q) {
+        if (is_array($q) && trim((string)($q['question'] ?? '')) !== '' && trim((string)($q['answer'] ?? '')) !== '') {
+            $raw[trim((string)$q['question'])] = (string)$q['answer'];
+        }
+    }
+
+    return [
+        'zeffy_id'    => (string)($p['id'] ?? ''),
+        'form_title'  => $title,
+        'form_slug'   => $isMembership ? 'membership' : '',
+        'ticket_type' => $details,
+        'quantity'    => max(1, $qty),
+        'amount'      => $amount,
+        'currency'    => strtoupper((string)($p['currency'] ?? 'CAD')),
+        'status'      => 'completed',
+        'bought_at'   => $when->format('Y-m-d H:i:s'),
+        'buyer_name'  => trim(($buyer['first_name'] ?? '') . ' ' . ($buyer['last_name'] ?? '')),
+        'buyer_email' => strtolower(trim((string)($buyer['email'] ?? ''))),
+        '_raw'        => $raw,
+    ];
+}
+
+/**
+ * Index rows that came from a CSV upload (they have made-up "auto-" ids), so a
+ * payment read from the API can be recognised as one we already have.
+ * Keyed by "email|amount".
+ */
+function zeffyApiCsvIndex(PDO $db): array {
+    $idx = [];
+    $add = function (string $table, array $r) use (&$idx) {
+        $raw   = json_decode($r['raw_data'] ?: '{}', true) ?: [];
+        $email = strtolower(trim((string)($r['email'] ?? '') ?: (string)($raw['Email'] ?? '')));
+        if ($email === '') return;
+        $k = $email . '|' . number_format((float)$r['amount'], 2, '.', '');
+        $idx[$k][] = ['table' => $table, 'id' => (int)$r['id'],
+                      'date' => substr((string)$r['bought_at'], 0, 10), 'title' => (string)$r['form_title']];
+    };
+    foreach ($db->query("SELECT id,email,amount,bought_at,form_title,raw_data FROM zeffy_pending_payments WHERE zeffy_id LIKE 'auto-%'") as $r) $add('zeffy_pending_payments', $r);
+    foreach ($db->query("SELECT id,'' AS email,amount,bought_at,form_title,raw_data FROM zeffy_purchases WHERE zeffy_id LIKE 'auto-%'") as $r) $add('zeffy_purchases', $r);
+    return $idx;
+}
+
+/** Find (and claim) the CSV row that is this API payment, if there is one. */
+function zeffyApiTakeCsvMatch(array &$idx, array $norm): ?array {
+    $k = $norm['buyer_email'] . '|' . number_format((float)$norm['amount'], 2, '.', '');
+    if (empty($idx[$k])) return null;
+    $day = substr($norm['bought_at'], 0, 10);
+    $best = null; $bestScore = null;
+    foreach ($idx[$k] as $i => $c) {
+        if ($c['date'] === '') continue;
+        $diff = abs((strtotime($c['date']) - strtotime($day)) / 86400);
+        if ($diff > 1) continue;                     // late-evening buys can land on the next day
+        $sameTitle = strcasecmp(trim($c['title']), trim($norm['form_title'])) === 0;
+        if ($diff > 0 && !$sameTitle) continue;      // a day apart only counts for the same event
+        $score = $diff * 2 + ($sameTitle ? 0 : 1);
+        if ($bestScore === null || $score < $bestScore) { $bestScore = $score; $best = $i; }
+    }
+    if ($best === null) return null;
+    $match = $idx[$k][$best];
+    array_splice($idx[$k], $best, 1);
+    return $match;
+}
+
+/**
+ * Pull payments from the Zeffy API and record them. $full re-reads every payment
+ * (otherwise only the last ZEFFY_SYNC_RECENT_DAYS, plus a full read once a day).
+ * $payments lets tests supply the API response instead of calling Zeffy.
+ */
+function zeffyApiSync(PDO $db, bool $full = false, ?array $payments = null): array {
+    $key = getSetting('zeffy_api_key', '') ?: ZEFFY_API_KEY;
+    if ($payments === null && $key === '') return ['success' => false, 'error' => 'No Zeffy API key is set.'];
+
+    $lock = @fopen(dirname(DB_PATH) . '/zeffy_sync.lock', 'c');
+    if ($lock && !flock($lock, LOCK_EX | LOCK_NB)) return ['success' => false, 'error' => 'A Zeffy sync is already running.'];
+
+    $started = time();
+    if (!$full && $started - (int)getSetting('zeffy_api_last_full', '0') >= ZEFFY_SYNC_FULL_EVERY) $full = true;
+    $cutoff = $full ? 0 : $started - ZEFFY_SYNC_RECENT_DAYS * 86400;
+
+    // 1. Read payments, newest first, until we're past the window.
+    if ($payments === null) {
+        $payments = []; $cursor = null; $pages = 0;
+        do {
+            $r = zeffyApiGetPage($key, $cursor);
+            if (!$r['ok']) {
+                putSetting('zeffy_api_last_error', date('Y-m-d H:i:s') . ' ' . $r['error']);
+                return ['success' => false, 'error' => $r['error']];
+            }
+            $payments = array_merge($payments, $r['data']);
+            $cursor = $r['next']; $pages++;
+            $oldest = $r['data'] ? min(array_map(fn($p) => (int)($p['created'] ?? 0), $r['data'])) : 0;
+        } while ($r['has_more'] && $cursor && $pages < ZEFFY_SYNC_MAX_PAGES && ($full || $oldest >= $cutoff));
+    }
+
+    // 2. Oldest first, so a later membership decides the expiry date.
+    usort($payments, fn($a, $b) => ((int)($a['created'] ?? 0)) <=> ((int)($b['created'] ?? 0)));
+
+    $stats = ['read' => count($payments), 'new' => 0, 'added_to_accounts' => 0, 'waiting_for_account' => 0,
+              'matched_csv' => 0, 'already_had' => 0, 'refunds_removed' => 0, 'not_completed' => 0,
+              'no_email' => 0, 'refunded_memberships' => []];
+
+    // Regular price -> plan names, learned from membership payments ("Family of 4
+    // (Regular Price $45)") and kept between runs; used to name imported memberships.
+    $regularPlans = json_decode(getSetting('zeffy_regular_price_plans', '{}'), true) ?: [];
+    foreach ($payments as $p) {
+        if (strtolower((string)($p['campaign_category'] ?? '')) !== 'membership') continue;
+        foreach (($p['items'] ?? []) as $it) {
+            if (preg_match('/^(.*?)\s*\(regular\s*price\s*\$\s*([0-9]+(?:\.[0-9]+)?)\)/i', (string)($it['rate_title'] ?? ''), $m)) {
+                $price = rtrim(rtrim(number_format((float)$m[2], 2, '.', ''), '0'), '.');
+                $regularPlans[$price][trim($m[1])] = true;
+            }
+        }
+    }
+    putSetting('zeffy_regular_price_plans', json_encode($regularPlans));
+
+    $known = [];
+    foreach ($db->query("SELECT zeffy_id FROM zeffy_pending_payments UNION SELECT zeffy_id FROM zeffy_purchases") as $r) {
+        $known[(string)$r['zeffy_id']] = true;
+    }
+    $csvIdx = zeffyApiCsvIndex($db);
+
+    $db->beginTransaction();
+    try {
+        foreach ($payments as $p) {
+            if (!$full && (int)($p['created'] ?? 0) < $cutoff) continue;
+            $norm = zeffyApiToNorm($p, $regularPlans);
+            if ($norm['zeffy_id'] === '') continue;
+            if ($norm['buyer_email'] === '' || !filter_var($norm['buyer_email'], FILTER_VALIDATE_EMAIL)) { $stats['no_email']++; continue; }
+
+            // Recognise a payment we already have from a CSV upload: give it the real id.
+            if (empty($known[$norm['zeffy_id']]) && ($m = zeffyApiTakeCsvMatch($csvIdx, $norm))) {
+                $db->prepare("UPDATE {$m['table']} SET zeffy_id=? WHERE id=?")->execute([$norm['zeffy_id'], $m['id']]);
+                $known[$norm['zeffy_id']] = true;
+                $stats['matched_csv']++;
+            }
+
+            if (zeffyApiIsRefunded($p)) {
+                if (!empty($known[$norm['zeffy_id']])) {
+                    // A refunded membership that already made someone a member is left
+                    // for an admin to end (they may have renewed since); list it.
+                    if ($norm['form_slug'] === 'membership') {
+                        $u = $db->prepare("SELECT u.email FROM zeffy_purchases zp JOIN users u ON u.id=zp.user_id WHERE zp.zeffy_id=? LIMIT 1");
+                        $u->execute([$norm['zeffy_id']]);
+                        if ($e = $u->fetchColumn()) $stats['refunded_memberships'][] = $e;
+                    }
+                    $stats['refunds_removed'] += zeffyRemoveRefunded($db, $norm) > 0 ? 1 : 0;
+                    unset($known[$norm['zeffy_id']]);
+                }
+                continue;
+            }
+            if (strtolower((string)($p['status'] ?? '')) !== 'succeeded') { $stats['not_completed']++; continue; }
+            if (!empty($known[$norm['zeffy_id']])) { $stats['already_had']++; continue; }
+
+            $user = zeffyFindUserByEmail($db, $norm['buyer_email']);
+            if ($user) {
+                zeffyApplyPaymentToUser($db, (int)$user['id'], $norm);
+                $stats['added_to_accounts']++;
+            } else {
+                zeffyStorePending($db, $norm['buyer_email'], $norm);
+                $stats['waiting_for_account']++;
+            }
+            $known[$norm['zeffy_id']] = true;
+            $stats['new']++;
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        $db->rollBack();
+        putSetting('zeffy_api_last_error', date('Y-m-d H:i:s') . ' ' . $e->getMessage());
+        return ['success' => false, 'error' => 'Sync failed: ' . $e->getMessage()];
+    }
+
+    $stats['full'] = $full;
+    putSetting('zeffy_api_last_sync', date('Y-m-d H:i:s', $started));
+    if ($full) putSetting('zeffy_api_last_full', (string)$started);
+    putSetting('zeffy_api_last_result', json_encode($stats));
+    putSetting('zeffy_api_last_error', '');
+    if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
+    return ['success' => true] + $stats;
 }

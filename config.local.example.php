@@ -14,6 +14,6 @@ $OTS_SECRETS = [
     'ZEFFY_API_KEY'          => '...',
     // Only needed when starting from an empty database; remove after first admin login.
     // ADMIN_EMAIL must be a real mailbox the org controls (password resets go there).
-    'ADMIN_EMAIL'            => 'ottawatamilsangam@gmail.com',
+    'ADMIN_EMAIL'            => 'admin@ottawatamilsangam.com',
     'ADMIN_INITIAL_PASSWORD' => '',
 ];

@@ -51,7 +51,7 @@ async function loadMyMembership() {
   if (!m) {
     card.innerHTML = `
       <div class="mem-status-row"><span class="mem-status-badge active"><i class="bi bi-award"></i> Active Member</span></div>
-      <p style="color:#6b7280;margin-top:12px">Your membership is active. Contact us at ottawatamilsangam@gmail.com for plan details.</p>`;
+      <p style="color:#6b7280;margin-top:12px">Your membership is active. Contact us at admin@ottawatamilsangam.com for plan details.</p>`;
     return;
   }
 
@@ -65,7 +65,7 @@ async function loadMyMembership() {
       <div class="mem-detail-item"><label>Started</label><strong>${m.started_at||'-'}</strong></div>
       <div class="mem-detail-item"><label>Expires</label><strong>${m.expires_at||'-'}</strong></div>
     </div>
-    <p style="font-size:.85rem;color:#6b7280;margin-top:16px"><i class="bi bi-info-circle"></i> To renew or cancel your membership, visit <a href="https://www.zeffy.com" target="_blank" style="color:#d4a73a">Zeffy</a> or contact us at <a href="mailto:ottawatamilsangam@gmail.com" style="color:#d4a73a">ottawatamilsangam@gmail.com</a>.</p>`;
+    <p style="font-size:.85rem;color:#6b7280;margin-top:16px"><i class="bi bi-info-circle"></i> To renew or cancel your membership, visit <a href="https://www.zeffy.com" target="_blank" style="color:#d4a73a">Zeffy</a> or contact us at <a href="mailto:admin@ottawatamilsangam.com" style="color:#d4a73a">admin@ottawatamilsangam.com</a>.</p>`;
 }
 
 function esc(s) { const d = document.createElement('div'); d.textContent = s||''; return d.innerHTML; }

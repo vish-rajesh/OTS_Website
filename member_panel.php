@@ -16,7 +16,7 @@ $isMember = isActiveMember($user);
   <link rel="stylesheet" href="styles.css"/>
   <link rel="stylesheet" href="admin_styles.css"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 </head>
 <body class="panel-body">
 
@@ -442,7 +442,7 @@ async function loadMembership() {
         <strong>${m.expires_at || '-'}</strong>
       </div>
     </div>
-    <p style="font-size:.85rem;color:#6b7280;margin-top:16px"><i class="bi bi-info-circle"></i> To renew or cancel your membership, visit <a href="https://www.zeffy.com" target="_blank" style="color:var(--gold,#d4a73a)">Zeffy</a> or contact us at <a href="mailto:ottawatamilsangam@gmail.com" style="color:var(--gold,#d4a73a)">ottawatamilsangam@gmail.com</a>.</p>`;
+    <p style="font-size:.85rem;color:#6b7280;margin-top:16px"><i class="bi bi-info-circle"></i> To renew or cancel your membership, visit <a href="https://www.zeffy.com" target="_blank" style="color:var(--gold,#d4a73a)">Zeffy</a> or contact us at <a href="mailto:admin@ottawatamilsangam.com" style="color:var(--gold,#d4a73a)">admin@ottawatamilsangam.com</a>.</p>`;
 }
 
 

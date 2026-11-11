@@ -50,7 +50,7 @@
 }
 
 body.panel-body {
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: 'Inter', "Baloo Thambi 2", system-ui, sans-serif;
   background: var(--panel-bg);
   color: var(--text-primary);
   line-height: 1.55;
@@ -83,7 +83,7 @@ body.panel-body {
   padding: 20px 20px 14px;
   border-bottom: 1px solid var(--sidebar-border);
   color: #fff;
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Cormorant Garamond', "Baloo Thambi 2", Georgia, serif;
   font-size: 1.1rem;
   font-weight: 700;
 }
@@ -212,7 +212,7 @@ body.panel-body {
   box-shadow: var(--shadow-sm);
 }
 .panel-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Cormorant Garamond', "Baloo Thambi 2", Georgia, serif;
   font-size: 1.5rem;
   font-weight: 700;
   color: var(--accent);
@@ -241,7 +241,7 @@ body.panel-body {
   margin-bottom: 24px;
 }
 .panel-card h3 {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Cormorant Garamond', "Baloo Thambi 2", Georgia, serif;
   font-size: 1.15rem;
   font-weight: 700;
   margin-bottom: 16px;
@@ -589,7 +589,7 @@ body.panel-body {
 .modal-close:hover { background: var(--panel-bg); color: var(--text-primary); }
 
 .panel-modal-inner h3 {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Cormorant Garamond', "Baloo Thambi 2", Georgia, serif;
   font-size: 1.25rem;
   font-weight: 700;
   margin-bottom: 20px;
@@ -822,7 +822,7 @@ body.panel-body {
   font-weight: 700;
   color: var(--accent);
   margin-bottom: 4px;
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Cormorant Garamond', "Baloo Thambi 2", Georgia, serif;
 }
 
 .event-tamil {
@@ -1221,7 +1221,7 @@ hr { border: none; border-top: 1px solid var(--border); }
 .role-check-label input[type="checkbox"] { width: 14px; height: 14px; accent-color: #6b0f1a; }
 
 /* ── Automatic accounts card ─────────────────────────────────────────────── */
-.aa-badge { font-family: Inter, sans-serif; font-size: .7rem; font-weight: 700; padding: 3px 10px;
+.aa-badge { font-family: Inter, "Baloo Thambi 2", sans-serif; font-size: .7rem; font-weight: 700; padding: 3px 10px;
             border-radius: 999px; margin-left: 8px; vertical-align: middle; letter-spacing: .03em; }
 .aa-badge.off { background: #f3f4f6; color: #6b7280; }
 .aa-badge.on  { background: #dcfce7; color: #166534; }
@@ -1232,3 +1232,7 @@ hr { border: none; border-top: 1px solid var(--border); }
 .aa-details summary { cursor: pointer; font-weight: 600; font-size: .88rem; }
 .aa-details[open] summary { margin-bottom: 10px; }
 .aa-details .data-table { font-size: .84rem; }
+
+/* Zeffy hourly sync status */
+.zeffy-api-status { font-size: .85rem; color: #374151; line-height: 1.7; }
+.zeffy-api-status .aa-badge { margin-right: 6px; }

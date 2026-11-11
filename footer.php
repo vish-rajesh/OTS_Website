@@ -39,7 +39,7 @@
           <a href="https://www.youtube.com/@ottawa-tamil-sangam" target="_blank" aria-label="YouTube"><i
               class="bi bi-youtube"></i></a>
         </div>
-        <p><a href="mailto:ottawatamilsangam@gmail.com">ottawatamilsangam@gmail.com</a></p>
+        <p><a href="mailto:admin@ottawatamilsangam.com">admin@ottawatamilsangam.com</a></p>
       </div>
     </div>
   </div>

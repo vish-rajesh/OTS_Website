@@ -697,7 +697,7 @@ try {
             requireRole('admin');
             echo json_encode([
                 'success'                 => true,
-                'contact_recipient_email' => getSetting('contact_recipient_email', 'ottawatamilsangam@gmail.com'),
+                'contact_recipient_email' => getSetting('contact_recipient_email', 'admin@ottawatamilsangam.com'),
             ]);
             break;
 
@@ -734,7 +734,7 @@ try {
                ->execute([$firstName, $lastName, $senderEmail, $message]);
             $msgRowId = (int)$db->lastInsertId();
 
-            $recip   = getSetting('contact_recipient_email', 'ottawatamilsangam@gmail.com');
+            $recip   = getSetting('contact_recipient_email', 'admin@ottawatamilsangam.com');
             $subject = 'OTS Website Email from ' . $firstName . ' ' . $lastName;
             $msgHtml = nl2br(htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
             $body = mailBody($subject, <<<HTML
@@ -1609,7 +1609,19 @@ HTML);
                 'total_received' => (int)getSetting('zeffy_webhook_count', '0'),
                 'pending_count' => $pending,
                 'last_payload' => getSetting('zeffy_webhook_last_payload', ''),
+                'api_key_set'     => (getSetting('zeffy_api_key', '') ?: ZEFFY_API_KEY) !== '',
+                'api_last_sync'   => getSetting('zeffy_api_last_sync', ''),
+                'api_last_result' => json_decode(getSetting('zeffy_api_last_result', '') ?: 'null', true),
+                'api_last_error'  => getSetting('zeffy_api_last_error', ''),
             ]);
+            break;
+
+        case 'zeffy_api_sync':
+            // Admin: pull payments from the Zeffy API now (the hourly job does the same).
+            // Records purchases only; never sends email.
+            requireMethod('POST');
+            requireRole('admin');
+            echo json_encode(zeffyApiSync(getDB(), !empty($input['full'])));
             break;
 
         case 'zeffy_regenerate_webhook':

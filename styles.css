@@ -35,7 +35,7 @@ html {
 }
 
 body {
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+  font-family: "Inter", "Baloo Thambi 2", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     Arial, sans-serif;
   background: var(--bg);
   color: var(--text-primary);
@@ -62,7 +62,7 @@ h3,
 h4,
 h5,
 h6 {
-  font-family: "Cormorant Garamond", Georgia, serif;
+  font-family: "Cormorant Garamond", "Baloo Thambi 2", Georgia, serif;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
@@ -154,7 +154,7 @@ p {
 
 .logo-text {
   color: var(--white);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Inter", "Baloo Thambi 2", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.3;
@@ -634,7 +634,7 @@ section {
   font-size: 0.82rem;
   color: var(--muted);
   margin-bottom: 6px !important;
-  font-family: "Tiro Tamil", "Noto Sans Tamil", Arial, serif;
+  font-family: "Baloo Thambi 2", Arial, sans-serif;
 }
 
 .content-edit-bar {
@@ -754,7 +754,7 @@ main > .registration-cta {
   letter-spacing: 0.07em;
   color: var(--muted);
   margin-bottom: 4px;
-  font-family: "Inter", sans-serif;
+  font-family: "Inter", "Baloo Thambi 2", sans-serif;
 }
 
 .event-detail-item p {
@@ -833,10 +833,6 @@ main > .registration-cta {
   transition: var(--transition);
 }
 
-.ticket-card:hover {
-  transform: translateY(-6px);
-  box-shadow: var(--shadow-lg);
-}
 
 .member-ticket {
   border-color: var(--gold);
@@ -884,7 +880,7 @@ main > .registration-cta {
   font-size: 3.25rem;
   font-weight: 700;
   color: var(--maroon);
-  font-family: "Cormorant Garamond", Georgia, serif;
+  font-family: "Cormorant Garamond", "Baloo Thambi 2", Georgia, serif;
   line-height: 1;
 }
 
@@ -892,7 +888,7 @@ main > .registration-cta {
   font-size: 1rem;
   color: var(--text-primary);
   margin-bottom: 8px;
-  font-family: "Inter", sans-serif;
+  font-family: "Inter", "Baloo Thambi 2", sans-serif;
   font-weight: 700;
 }
 
@@ -995,7 +991,7 @@ main > .registration-cta {
 
 .footer-col h4 {
   color: var(--gold);
-  font-family: "Cormorant Garamond", Georgia, serif;
+  font-family: "Cormorant Garamond", "Baloo Thambi 2", Georgia, serif;
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -1142,7 +1138,7 @@ main > .registration-cta {
 }
 
 .auth-logo h2 {
-  font-family: "Cormorant Garamond", Georgia, serif;
+  font-family: "Cormorant Garamond", "Baloo Thambi 2", Georgia, serif;
   font-size: 1.75rem;
   color: var(--maroon);
   margin-bottom: 6px;
@@ -1306,9 +1302,6 @@ main > .registration-cta {
   transition: var(--transition);
 }
 
-.committee-card:hover {
-  transform: translateY(-8px);
-}
 
 .committee-image {
   width: 200px;
@@ -1330,10 +1323,6 @@ main > .registration-cta {
   transition: var(--transition);
 }
 
-.committee-card:hover .committee-image {
-  box-shadow: 0 12px 32px rgba(107, 15, 26, 0.3);
-  transform: scale(1.05);
-}
 
 .committee-image img {
   width: 100%;
@@ -1363,7 +1352,7 @@ main > .registration-cta {
   font-size: 1.5rem;
   color: var(--maroon);
   margin-bottom: 0.5rem;
-  font-family: "Tiro Tamil", "Noto Sans Tamil", Arial, serif;
+  font-family: "Baloo Thambi 2", Arial, sans-serif;
 }
 
 .committee-info h4 {
@@ -1377,7 +1366,7 @@ main > .registration-cta {
   font-size: 1rem;
   color: var(--text-secondary);
   margin-bottom: 0.25rem;
-  font-family: "Tiro Tamil", "Noto Sans Tamil", Arial, serif;
+  font-family: "Baloo Thambi 2", Arial, sans-serif;
   line-height: 1.5;
 }
 
@@ -1519,11 +1508,6 @@ main > .registration-cta {
   transition: var(--transition);
 }
 
-.benefit-card:hover {
-  transform: translateY(-8px);
-  box-shadow: var(--shadow-lg);
-  border-color: var(--maroon);
-}
 
 .benefit-icon {
   width: 70px;
@@ -1624,11 +1608,6 @@ main > .registration-cta {
   overflow: hidden;
 }
 
-.pricing-card:hover {
-  transform: translateY(-10px);
-  box-shadow: var(--shadow-lg);
-  border-color: var(--maroon);
-}
 
 .pricing-card.featured {
   border-color: var(--gold);
@@ -1687,7 +1666,7 @@ main > .registration-cta {
   color: var(--maroon);
   font-weight: 700;
   line-height: 1;
-  font-family: "Cormorant Garamond", Georgia, serif;
+  font-family: "Cormorant Garamond", "Baloo Thambi 2", Georgia, serif;
 }
 
 .pricing-amount .period {
@@ -2128,7 +2107,7 @@ main > .registration-cta {
 }
 
 .page-hero h1 {
-  font-family: "Cormorant Garamond", serif;
+  font-family: "Cormorant Garamond", "Baloo Thambi 2", serif;
   font-size: 2.95rem;
   margin: 0;
 }
@@ -2709,10 +2688,6 @@ main > .registration-cta {
   transition: var(--transition);
 }
 
-.vision-section:hover {
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-4px);
-}
 
 .vision-section h2 {
   color: var(--maroon);
@@ -2781,10 +2756,6 @@ main > .registration-cta {
   transition: var(--transition);
 }
 
-.value-card:hover {
-  transform: translateX(8px);
-  box-shadow: var(--shadow-sm);
-}
 
 .value-card h4 {
   color: var(--maroon);
@@ -2840,16 +2811,12 @@ main > .registration-cta {
   transition: var(--transition);
 }
 
-.stat-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-sm);
-}
 
 .stat-number {
   font-size: 3rem;
   font-weight: 700;
   color: var(--maroon);
-  font-family: "Cormorant Garamond", Georgia, serif;
+  font-family: "Cormorant Garamond", "Baloo Thambi 2", Georgia, serif;
   line-height: 1;
   margin-bottom: 8px;
 }
@@ -2918,10 +2885,6 @@ main > .registration-cta {
   transition: var(--transition);
 }
 
-.info-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-lg);
-}
 
 .info-card h3 {
   color: var(--maroon);
@@ -3714,7 +3677,7 @@ main > .registration-cta {
 .pf-header h3 {
   color: #fff; margin: 0 0 4px;
   font-size: 1.3rem; font-weight: 700;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', "Baloo Thambi 2", serif;
 }
 .pf-header-desc {
   color: rgba(255,255,255,.82);

@@ -364,7 +364,7 @@ function _seedDefaults(PDO $db): void {
         $hash = password_hash($initial, PASSWORD_DEFAULT);
         $db->prepare("INSERT INTO users (email,password,first_name,last_name,role,membership_number,membership_status,email_verified)
                       VALUES (?,?,?,?,'admin','OTS-ADMIN','active',1)")
-           ->execute([env_secret('ADMIN_EMAIL', 'ottawatamilsangam@gmail.com'), $hash, 'Admin', 'OTS']);
+           ->execute([env_secret('ADMIN_EMAIL', 'admin@ottawatamilsangam.com'), $hash, 'Admin', 'OTS']);
     } else {
         $db->exec("UPDATE users SET email_verified=1 WHERE role='admin' AND (email_verified IS NULL OR email_verified=0)");
         $db->exec("UPDATE users SET membership_status='active' WHERE role='admin' AND (membership_status IS NULL OR membership_status='none')");
@@ -395,7 +395,7 @@ function _seedDefaults(PDO $db): void {
         'membership_cta_note'       => '<p>Event ticket links will be sent through a separate email after membership purchase.</p>',
         // Contact
         'contact_hero_subtitle' => '<p>We would love to hear your thoughts and suggestions! Get in touch with us through any of the channels below.</p>',
-        'contact_email_card'    => '<p>Feel free to drop us an email at<br/><a href="mailto:ottawatamilsangam@gmail.com">ottawatamilsangam@gmail.com</a></p>',
+        'contact_email_card'    => '<p>Feel free to drop us an email at<br/><a href="mailto:admin@ottawatamilsangam.com">admin@ottawatamilsangam.com</a></p>',
         'contact_social_card'   => '<p>Connect with us on social media for updates, events, and community discussions.</p>',
         // Committee
         'committee_intro'       => '<p>Meet the dedicated individuals who lead and guide Ottawa Tamil Sangam</p>',
@@ -450,7 +450,7 @@ function _seedDefaults(PDO $db): void {
 
     // Seed contact form recipient email (admin can change in dashboard)
     $db->prepare("INSERT OR IGNORE INTO settings (key,value) VALUES (?,?)")
-       ->execute(['contact_recipient_email', 'ottawatamilsangam@gmail.com']);
+       ->execute(['contact_recipient_email', 'admin@ottawatamilsangam.com']);
 
     // Seed default Zeffy settings (admin must fill in real values)
     $zeffyDefaults = [
