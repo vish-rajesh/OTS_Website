@@ -295,6 +295,9 @@ function zeffyDedupeId(array $norm): string {
 function zeffyResolveTier(PDO $db, array $norm): array {
     // Plan/line-item text: prefer the normalized ticket_type, else dig in raw data.
     $planText = trim((string)($norm['ticket_type'] ?? ''));
+    // "General" is only the placeholder used when a webhook didn't say; the real
+    // plan is then usually in the raw "Details" text.
+    if (strcasecmp($planText, 'General') === 0) $planText = '';
     if ($planText === '' && !empty($norm['_raw']) && is_array($norm['_raw'])) {
         foreach (['Details', 'details', 'Rate', 'Ticket', 'Ticket Type', 'Product'] as $k) {
             if (!empty($norm['_raw'][$k])) { $planText = trim((string)$norm['_raw'][$k]); break; }
@@ -359,9 +362,57 @@ function zeffyApplyPaymentToUser(PDO $db, int $userId, array $norm): bool {
     $boughtAt  = $norm['bought_at'] ? date('Y-m-d', strtotime($norm['bought_at'])) : date('Y-m-d');
     $expiresAt = date('Y-m-d', strtotime($boughtAt . ' +1 year'));
 
-    $db->prepare("UPDATE memberships SET status='superseded' WHERE user_id=? AND status='active'")->execute([$userId]);
-
     $tier = zeffyResolveTier($db, $norm);
+
+    // A membership whose year is already over goes into the history as expired.
+    // It must not make the person an active member or cut short a newer membership.
+    if ($expiresAt < date('Y-m-d')) {
+        $db->prepare("INSERT INTO memberships (user_id,tier_id,tier_name,price_paid,started_at,expires_at,status,notes)
+                      VALUES (?,?,?,?,?,?,'expired','Activated via Zeffy')")
+           ->execute([$userId, $tier['id'], $tier['name'], $norm['amount'], $boughtAt, $expiresAt]);
+        $db->prepare("UPDATE users SET zeffy_synced_at=? WHERE id=?")->execute([date('Y-m-d H:i:s'), $userId]);
+        return false;
+    }
+
+    // An older purchase arriving after a newer one must not shorten the membership.
+    $cur = $db->prepare("SELECT membership_expiry FROM users WHERE id=? AND membership_status='active'");
+    $cur->execute([$userId]);
+    $curExpiry = (string)($cur->fetchColumn() ?: '');
+    // Two memberships bought the same day (e.g. "Family of 2" and "Senior Citizen"
+    // for a parent): keep one active membership that names both, biggest plan first.
+    if ($curExpiry !== '' && $curExpiry === $expiresAt) {
+        $act = $db->prepare("SELECT m.id, m.tier_id, m.tier_name, m.price_paid, COALESCE(t.price,0) AS tier_price
+                             FROM memberships m LEFT JOIN membership_tiers t ON t.id=m.tier_id
+                             WHERE m.user_id=? AND m.status='active' ORDER BY m.id DESC LIMIT 1");
+        $act->execute([$userId]);
+        $a = $act->fetch();
+        if ($a && !in_array($tier['name'], array_map('trim', explode('+', (string)$a['tier_name'])), true)) {
+            $newPrice = 0.0;
+            if ($tier['id']) {
+                $tp = $db->prepare("SELECT price FROM membership_tiers WHERE id=?");
+                $tp->execute([$tier['id']]);
+                $newPrice = (float)$tp->fetchColumn();
+            }
+            $newFirst = $newPrice > (float)$a['tier_price'];
+            $db->prepare("UPDATE memberships SET tier_id=?, tier_name=?, price_paid=price_paid+? WHERE id=?")
+               ->execute([
+                   $newFirst ? $tier['id'] : $a['tier_id'],
+                   $newFirst ? $tier['name'] . ' + ' . $a['tier_name'] : $a['tier_name'] . ' + ' . $tier['name'],
+                   $norm['amount'], $a['id'],
+               ]);
+            $db->prepare("UPDATE users SET zeffy_synced_at=? WHERE id=?")->execute([date('Y-m-d H:i:s'), $userId]);
+            return true;
+        }
+    }
+
+    if ($curExpiry !== '' && $curExpiry > $expiresAt) {
+        $db->prepare("INSERT INTO memberships (user_id,tier_id,tier_name,price_paid,started_at,expires_at,status,notes)
+                      VALUES (?,?,?,?,?,?,'superseded','Activated via Zeffy')")
+           ->execute([$userId, $tier['id'], $tier['name'], $norm['amount'], $boughtAt, $expiresAt]);
+        return true;
+    }
+
+    $db->prepare("UPDATE memberships SET status='superseded' WHERE user_id=? AND status='active'")->execute([$userId]);
 
     $db->prepare("INSERT INTO memberships (user_id,tier_id,tier_name,price_paid,started_at,expires_at,status,notes)
                   VALUES (?,?,?,?,?,?,'active','Activated via Zeffy')")
@@ -440,7 +491,9 @@ function zeffyReconcilePending(PDO $db, int $userId): int {
     if (!$emails) return 0;
 
     $placeholders = implode(',', array_fill(0, count($emails), '?'));
-    $stmt = $db->prepare("SELECT * FROM zeffy_pending_payments WHERE lower(email) IN ($placeholders)");
+    // Oldest first, so the most recent membership purchase decides the expiry date.
+    $stmt = $db->prepare("SELECT * FROM zeffy_pending_payments WHERE lower(email) IN ($placeholders)
+                          ORDER BY bought_at IS NULL, bought_at ASC, id ASC");
     $stmt->execute(array_values($emails));
     $pending = $stmt->fetchAll();
     if (!$pending) return 0;

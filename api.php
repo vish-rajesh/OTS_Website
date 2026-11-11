@@ -8,6 +8,7 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/mail.php';
 require_once __DIR__ . '/zeffy.php';
+require_once __DIR__ . '/auto_accounts.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -550,7 +551,7 @@ try {
                 if (strlen($input['new_password']) < 8) {
                     echo json_encode(['success'=>false,'error'=>'Password must be 8+ chars']); break;
                 }
-                $db->prepare("UPDATE users SET password=? WHERE id=?")->execute([
+                $db->prepare("UPDATE users SET password=?, must_change_password=0 WHERE id=?")->execute([
                     password_hash($input['new_password'], PASSWORD_DEFAULT), $user['id']
                 ]);
             }
@@ -1273,6 +1274,14 @@ HTML);
             $u = $stmt->fetch();
             if (!$u) { echo json_encode(['success'=>false,'error'=>'No pending invite for that user.']); break; }
 
+            // Accounts made from Zeffy purchases get their own email (new temporary password)
+            $auto = $db->prepare("SELECT 1 FROM auto_accounts WHERE user_id=?");
+            $auto->execute([$u['id']]);
+            if ($auto->fetchColumn()) {
+                echo json_encode(['success' => true, 'emailed' => autoAccountSend($db, (int)$u['id'])]);
+                break;
+            }
+
             $token = bin2hex(random_bytes(32));
             $db->prepare("UPDATE users SET reset_token=?, reset_expires=?, invited_at=CURRENT_TIMESTAMP WHERE id=?")
                ->execute([$token, date('Y-m-d H:i:s', time() + INVITE_EXPIRES), $u['id']]);
@@ -1283,6 +1292,52 @@ HTML);
             $roles  = array_merge([$u['role']], json_decode($u['extra_roles'] ?: '[]', true) ?: []);
             $access = implode(', ', array_map(fn($r) => $labels[$r] ?? $r, $roles));
             echo json_encode(['success' => true, 'emailed' => mailInvite($u['email'], $u['first_name'], $access, $token)]);
+            break;
+
+        // ── AUTOMATIC ACCOUNTS FROM ZEFFY ───────────────────────────────────
+        case 'auto_accounts_status':
+            requireRole('admin');
+            echo json_encode(['success' => true] + autoAccountsStatus(getDB()));
+            break;
+
+        case 'auto_accounts_save':
+            requireMethod('POST');
+            requireRole('admin');
+            if (array_key_exists('batch', $input)) {
+                $n = (int)$input['batch'];
+                if ($n < 1 || $n > 100) { echo json_encode(['success'=>false,'error'=>'Emails per hour must be between 1 and 100.']); break; }
+                putSetting('auto_accounts_batch', (string)$n);
+            }
+            if (array_key_exists('enabled', $input)) {
+                $on = !empty($input['enabled']);
+                if ($on && ($problem = autoAccountsSiteUrlProblem())) {
+                    echo json_encode(['success'=>false,'error'=>$problem]); break;
+                }
+                putSetting('auto_accounts_enabled', $on ? '1' : '0');
+            }
+            echo json_encode(['success' => true]);
+            break;
+
+        case 'auto_accounts_run':
+            requireMethod('POST');
+            requireRole('admin');
+            if (!autoAccountsEnabled()) { echo json_encode(['success'=>false,'error'=>'Turn automatic accounts on first.']); break; }
+            echo json_encode(['success' => true, 'result' => autoAccountsRun(getDB())]);
+            break;
+
+        case 'auto_accounts_test_email':
+            // A sample of the email, sent only to the admin who asks. Creates nothing.
+            requireMethod('POST');
+            $me   = requireRole('admin');
+            $kind = ($input['kind'] ?? '') === 'non_member' ? 'non_member' : 'member';
+            $summary = $kind === 'member'
+                ? ['plan' => 'Family of 4', 'expires' => date('Y-m-d', strtotime('+1 year')),
+                   'tickets' => [['title' => 'Sample event', 'details' => '2x Members']]]
+                : ['plan' => null, 'expires' => null,
+                   'tickets' => [['title' => 'Sample event', 'details' => '2x Non-members']]];
+            $ok = mailAutoAccount($me['email'], $me['first_name'], $kind, 'SAMPLE-ONLY-XXXX', 'sample-link-does-not-work',
+                                  $summary, !empty($input['reminder']));
+            echo json_encode(['success' => $ok, 'error' => $ok ? null : 'The email could not be sent.', 'to' => $me['email']]);
             break;
 
         case 'search_user_by_email':

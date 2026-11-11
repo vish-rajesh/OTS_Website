@@ -79,8 +79,8 @@ include_once 'header.php';
       <div class="reset-icon" style="color:var(--gold,#d4a73a)"><i class="bi bi-clock-history"></i></div>
       <h2>Link Expired</h2>
       <?php if ($isInvite): ?>
-      <p>This invitation link has expired. Invitation links are valid for 7 days.</p>
-      <p>Ask an Ottawa Tamil Sangam admin to resend your invitation, or request a password link below.</p>
+      <p>This account setup link has expired.</p>
+      <p>Request a new password link below using the email address the account was sent to.</p>
       <?php else: ?>
       <p>This password reset link has expired. Reset links are valid for 1 hour.</p>
       <p>Please request a new one below.</p>

@@ -328,6 +328,24 @@ function _initSchema(PDO $db): void {
     try { $db->exec("ALTER TABLE users ADD COLUMN zeffy_email_pending TEXT"); } catch (PDOException) {}
     try { $db->exec("ALTER TABLE users ADD COLUMN zeffy_email_expires DATETIME"); } catch (PDOException) {}
 
+    // Accounts created automatically from Zeffy purchases log in with an emailed
+    // temporary password and must choose their own before using the site.
+    try { $db->exec("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0"); } catch (PDOException) {}
+
+    // One row per email address the automatic-account job has handled, so nobody
+    // is ever sent a second account (even if an admin later deletes theirs).
+    $db->exec("CREATE TABLE IF NOT EXISTS auto_accounts (
+        email            TEXT PRIMARY KEY,
+        user_id          INTEGER,
+        kind             TEXT NOT NULL DEFAULT 'non_member',  -- 'member' | 'non_member'
+        created_at       DATETIME DEFAULT CURRENT_TIMESTAMP,
+        welcome_sent_at  DATETIME,
+        reminder_sent_at DATETIME,
+        activated_at     DATETIME,
+        attempts         INTEGER NOT NULL DEFAULT 0,
+        last_error       TEXT
+    )");
+
     // account_status: 'active' | 'inactive' — soft-removal flag (no hard deletes)
     try { $db->exec("ALTER TABLE users ADD COLUMN account_status TEXT NOT NULL DEFAULT 'active'"); } catch (PDOException) {}
     // extra_roles: JSON array of additional roles beyond the primary role column

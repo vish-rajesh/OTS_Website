@@ -1219,3 +1219,16 @@ hr { border: none; border-top: 1px solid var(--border); }
 }
 .role-check-label:hover { background: #f0f0ef; }
 .role-check-label input[type="checkbox"] { width: 14px; height: 14px; accent-color: #6b0f1a; }
+
+/* ── Automatic accounts card ─────────────────────────────────────────────── */
+.aa-badge { font-family: Inter, sans-serif; font-size: .7rem; font-weight: 700; padding: 3px 10px;
+            border-radius: 999px; margin-left: 8px; vertical-align: middle; letter-spacing: .03em; }
+.aa-badge.off { background: #f3f4f6; color: #6b7280; }
+.aa-badge.on  { background: #dcfce7; color: #166534; }
+.aa-stats { margin: 4px 0 18px; }
+.aa-controls { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.aa-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.aa-details { margin-top: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px; }
+.aa-details summary { cursor: pointer; font-weight: 600; font-size: .88rem; }
+.aa-details[open] summary { margin-bottom: 10px; }
+.aa-details .data-table { font-size: .84rem; }

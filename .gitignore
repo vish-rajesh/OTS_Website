@@ -8,3 +8,4 @@ uploads/*/*
 
 # Slideshow photos uploaded through the admin panel live only on the server
 assets/OTS_pics/slide_*
+database/*.lock

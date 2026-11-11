@@ -171,8 +171,7 @@ function _mailLog(string $to, string $name, string $subject, string $html): bool
     }
     $filename = $logDir . '/' . date('Ymd_His') . '_' . substr(md5($to), 0, 8) . '.html';
     $meta = "<!-- To: {$name} <{$to}>\n     Subject: {$subject}\n     Sent: " . date('c') . " -->\n";
-    file_put_contents($filename, $meta . $html);
-    return true;
+    return @file_put_contents($filename, $meta . $html) !== false;
 }
 
 /**
@@ -412,4 +411,85 @@ function mailZeffyEmailConfirm(string $to, string $accountEmail, string $token):
       <p style="word-break:break-all;font-size:.8rem;color:#9ca3af">Or paste this link: {$link}</p>
 HTML);
     return sendMail($to, '', $subject, $body);
+}
+
+/**
+ * Welcome (or reminder) email for an account created automatically from a Zeffy
+ * purchase. Gives the username, a temporary password and a link to choose a
+ * permanent password, plus a summary of the membership and tickets on the account.
+ *
+ * $summary = ['plan' => ?string, 'expires' => ?'Y-m-d', 'tickets' => [['title'=>..,'details'=>..], ...]]
+ */
+function mailAutoAccount(string $to, string $name, string $kind, string $tempPassword,
+                         string $token, array $summary, bool $isReminder = false): bool {
+    $h       = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $link    = SITE_URL . '/reset.php?token=' . urlencode($token);
+    $site    = SITE_URL . '/';
+    $days    = (int)round(AUTO_ACCOUNT_LINK_EXPIRES / 86400);
+    $first   = $h(trim($name) !== '' ? $name : 'there');
+    $isMember = $kind === 'member';
+
+    $subject = $isReminder
+        ? 'Reminder: your ' . SITE_NAME . ' account is waiting for you'
+        : 'Your ' . SITE_NAME . ' account is ready';
+
+    if ($isReminder) {
+        $intro = "<p>About a week ago we created an account for you on the new Ottawa Tamil Sangam website, "
+               . "but it hasn't been set up yet. It only takes a minute.</p>"
+               . "<p>For your security, here is a <strong>new</strong> temporary password. "
+               . "The one in our earlier email no longer works.</p>";
+    } elseif ($isMember) {
+        $intro = "<p>Thank you for being an Ottawa Tamil Sangam member! Our new website is live, and we've created "
+               . "an account for you so you can see your membership and tickets in one place.</p>";
+    } else {
+        $intro = "<p>Thank you for coming to Ottawa Tamil Sangam events! Our new website is live, and we've created "
+               . "an account for you so you can see your tickets in one place and hear about upcoming events.</p>";
+    }
+
+    // Membership + tickets summary
+    $rows = '';
+    if (!empty($summary['plan'])) {
+        $exp = !empty($summary['expires']) ? ' &middot; valid until ' . $h(date('F j, Y', strtotime($summary['expires']))) : '';
+        $rows .= "<p style=\"margin:0 0 8px\"><strong>Membership:</strong> {$h($summary['plan'])}{$exp}</p>";
+    }
+    $tickets = $summary['tickets'] ?? [];
+    if ($tickets) {
+        $items = '';
+        foreach (array_slice($tickets, 0, 8) as $t) {
+            $d = trim((string)($t['details'] ?? ''));
+            $items .= '<li>' . $h($t['title']) . ($d !== '' ? " <span style=\"color:#6b7280\">({$h($d)})</span>" : '') . '</li>';
+        }
+        $more = count($tickets) > 8 ? '<li style="color:#6b7280">and ' . (count($tickets) - 8) . ' more</li>' : '';
+        $rows .= "<p style=\"margin:0 0 4px\"><strong>Your tickets:</strong></p><ul style=\"margin:0;padding-left:20px\">{$items}{$more}</ul>";
+    }
+    $summaryBox = $rows !== ''
+        ? "<div style=\"background:#faf8f3;border:1px solid #eee3c8;border-radius:8px;padding:14px 18px;margin:18px 0\">{$rows}</div>"
+        : '';
+
+    $joinNote = (!$isMember && !$isReminder)
+        ? "<p style=\"font-size:.9rem\">Interested in becoming a member? Members get discounted event tickets and voting rights. "
+          . "<a href=\"{$site}membership.php\" style=\"color:#6b0f1a\">See membership options</a>.</p>"
+        : '';
+
+    $email = $h($to);
+    $pw    = $h($tempPassword);
+    $body  = mailBody($isReminder ? 'Your Account Is Waiting' : 'Your Account Is Ready', <<<HTML
+      <h2>Hi {$first},</h2>
+      {$intro}
+      {$summaryBox}
+      <div style="background:#fff;border:2px solid #6b0f1a;border-radius:8px;padding:14px 18px;margin:18px 0">
+        <p style="margin:0 0 6px"><strong>Username:</strong> {$email}</p>
+        <p style="margin:0"><strong>Temporary password:</strong>
+          <span style="font-family:Consolas,Menlo,monospace;font-size:1.05rem;letter-spacing:.06em;background:#f3f4f6;padding:2px 8px;border-radius:4px">{$pw}</span></p>
+      </div>
+      <p>Click below to choose your own password. You can also log in at <a href="{$site}" style="color:#6b0f1a">{$h(SITE_URL)}</a>
+         with the temporary password, and you'll be asked to choose a new one.</p>
+      <p style="text-align:center">
+        <a href="{$link}" class="btn">Set My Password</a>
+      </p>
+      {$joinNote}
+      <p style="color:#6b7280;font-size:.85rem">The button works for {$days} days. Please don't share this email. If you didn't buy anything from Ottawa Tamil Sangam, you can ignore it.</p>
+      <p style="word-break:break-all;font-size:.8rem;color:#9ca3af">Or paste this link: {$link}</p>
+HTML);
+    return sendMail($to, $name, $subject, $body);
 }

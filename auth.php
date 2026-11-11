@@ -204,6 +204,22 @@ function authLogin(string $email, string $password): array {
     $db->prepare("UPDATE users SET login_attempts=0, locked_until=NULL WHERE id=?")
        ->execute([$user['id']]);
 
+    // Logged in with an emailed temporary password: choose a real one first.
+    // No session yet, so the account can't be used until that's done.
+    if (!empty($user['must_change_password'])) {
+        $token = $user['reset_token'];
+        if (!$token || !$user['reset_expires'] || strtotime($user['reset_expires']) <= time()) {
+            $token = bin2hex(random_bytes(32));
+            $db->prepare("UPDATE users SET reset_token=?, reset_expires=? WHERE id=?")
+               ->execute([$token, date('Y-m-d H:i:s', time() + PASSWORD_RESET_EXPIRES), $user['id']]);
+        }
+        return [
+            'success'              => true,
+            'must_change_password' => true,
+            'redirect'             => 'reset.php?token=' . urlencode($token),
+        ];
+    }
+
     ots_session();
     session_regenerate_id(true);
     $_SESSION['user_id'] = $user['id'];
@@ -340,8 +356,12 @@ function authResetPassword(string $token, string $password): array {
 
     $hash = password_hash($password, PASSWORD_DEFAULT);
     // Also completes an admin invitation: the invite link is a reset link with a longer expiry
-    $db->prepare("UPDATE users SET password=?, reset_token=NULL, reset_expires=NULL, login_attempts=0, locked_until=NULL, invite_pending=0, email_verified=1 WHERE id=?")
+    $db->prepare("UPDATE users SET password=?, reset_token=NULL, reset_expires=NULL, login_attempts=0, locked_until=NULL,
+                      invite_pending=0, email_verified=1, must_change_password=0 WHERE id=?")
        ->execute([$hash, $user['id']]);
+    // An automatically created account is now set up: no reminder email.
+    $db->prepare("UPDATE auto_accounts SET activated_at=COALESCE(activated_at, CURRENT_TIMESTAMP) WHERE user_id=?")
+       ->execute([$user['id']]);
 
     return ['success' => true, 'message' => 'Password updated successfully. You can now log in.'];
 }

@@ -517,6 +517,60 @@ $user = requireRole('admin');
           <button class="btn-primary btn-sm" id="bulkSyncBtn"><i class="bi bi-arrow-repeat"></i> Match waiting
             purchases</button>
         </div>
+
+        <!-- Automatic accounts from Zeffy -->
+        <div class="panel-card" id="autoAccountsCard" style="margin-top:20px">
+          <div class="panel-card-header">
+            <h3><i class="bi bi-person-plus-fill" style="color:var(--maroon)"></i> Automatic Accounts from Zeffy
+              <span id="aaStateBadge" class="aa-badge off">Off</span></h3>
+            <button class="btn-outline btn-sm" id="aaRefreshBtn"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+          </div>
+          <p class="section-hint">Everyone who buys a membership or a ticket on Zeffy gets a website account by email:
+            their username, a temporary password and a link to choose their own. Members get the member role and
+            their plan until 1 year after they bought it, and all their tickets show up on the account. People
+            who already have an account are never sent one. If someone hasn't set up their account after a week,
+            they get one reminder. This checks for new buyers every hour.</p>
+
+          <div id="aaSiteProblem" class="panel-alert alert-error" style="display:none;margin-bottom:14px"></div>
+          <div id="aaMsg" class="panel-alert" style="display:none;margin-bottom:14px"></div>
+
+          <div class="stats-row aa-stats">
+            <div class="stat-card-panel"><i class="bi bi-award stat-icon"></i>
+              <div><p class="stat-num" id="aaWaitMembers">-</p><p class="stat-label">Members waiting</p></div></div>
+            <div class="stat-card-panel"><i class="bi bi-ticket-perforated stat-icon"></i>
+              <div><p class="stat-num" id="aaWaitTickets">-</p><p class="stat-label">Ticket buyers waiting</p></div></div>
+            <div class="stat-card-panel"><i class="bi bi-envelope-check stat-icon"></i>
+              <div><p class="stat-num" id="aaSent">-</p><p class="stat-label">Accounts emailed</p></div></div>
+            <div class="stat-card-panel"><i class="bi bi-person-check stat-icon"></i>
+              <div><p class="stat-num" id="aaActivated">-</p><p class="stat-label">Set up by owner</p></div></div>
+          </div>
+
+          <div class="aa-controls">
+            <div class="form-group" style="margin:0">
+              <label>Emails per hour <small>(Gmail allows about 500 a day)</small></label>
+              <div style="display:flex;gap:8px">
+                <input type="number" id="aaBatch" min="1" max="100" style="width:90px" />
+                <button class="btn-outline btn-sm" id="aaSaveBatchBtn">Save</button>
+              </div>
+            </div>
+            <div class="aa-buttons">
+              <button class="btn-outline btn-sm" id="aaSampleMemberBtn"><i class="bi bi-envelope"></i> Email me a sample (member)</button>
+              <button class="btn-outline btn-sm" id="aaSampleTicketBtn"><i class="bi bi-envelope"></i> Email me a sample (ticket buyer)</button>
+              <button class="btn-outline btn-sm" id="aaRunBtn" style="display:none"><i class="bi bi-play-fill"></i> Run now</button>
+              <button class="btn-primary btn-sm" id="aaToggleBtn"><i class="bi bi-power"></i> Turn on</button>
+            </div>
+          </div>
+          <p class="section-hint" id="aaLastRun" style="margin-top:12px"></p>
+
+          <details class="aa-details">
+            <summary>Who's waiting for an account (<span id="aaWaitTotal">0</span>)</summary>
+            <div id="aaWaitingTable"><p class="loading-text">Loading…</p></div>
+          </details>
+          <details class="aa-details">
+            <summary>Accounts already emailed (<span id="aaSentTotal">0</span>)</summary>
+            <div id="aaSentTable"></div>
+          </details>
+        </div>
       </section>
 
       <!-- ── Tickets ────────────────────────────────────────────────────────── -->
@@ -1258,6 +1312,7 @@ $user = requireRole('admin');
       memberships: () => {
         loadMemberships();
         loadZeffySettings();
+        loadAutoAccounts();
       },
       users: loadUsers,
       tickets: loadTickets,
@@ -2634,6 +2689,133 @@ $user = requireRole('admin');
       if (cs.success) document.getElementById('contactRecipientEmail').value = cs.contact_recipient_email || '';
     } catch (e) {}
   }
+  // ── Automatic accounts from Zeffy ─────────────────────────────────────────
+  let aaEnabled = false;
+
+  function aaShowMsg(ok, text) {
+    const m = document.getElementById('aaMsg');
+    m.className = 'panel-alert ' + (ok ? 'alert-success' : 'alert-error');
+    m.textContent = text;
+    m.style.display = 'block';
+    setTimeout(() => m.style.display = 'none', 6000);
+  }
+
+  function aaDate(s) {
+    if (!s) return '';
+    // Plain dates are calendar days (no time zone); timestamps are stored in UTC.
+    const d = s.length <= 10 ? new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10))
+                             : new Date(s.replace(' ', 'T') + 'Z');
+    return isNaN(d) ? s : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  async function loadAutoAccounts() {
+    let d;
+    try { d = await api('auto_accounts_status'); } catch (e) { d = { success: false }; }
+    if (!d.success) {
+      document.getElementById('aaWaitingTable').innerHTML = '<p class="empty-state">Could not load. Refresh to try again.</p>';
+      return;
+    }
+    aaEnabled = !!d.enabled;
+    const badge = document.getElementById('aaStateBadge');
+    badge.textContent = aaEnabled ? 'On' : 'Off';
+    badge.className = 'aa-badge ' + (aaEnabled ? 'on' : 'off');
+    const toggle = document.getElementById('aaToggleBtn');
+    toggle.innerHTML = aaEnabled ? '<i class="bi bi-pause-fill"></i> Turn off' : '<i class="bi bi-power"></i> Turn on';
+    toggle.className = aaEnabled ? 'btn-outline btn-sm' : 'btn-primary btn-sm';
+    toggle.disabled = !aaEnabled && !!d.site_problem;
+    toggle.title = toggle.disabled ? 'Available once the site is on its real domain' : '';
+    document.getElementById('aaRunBtn').style.display = aaEnabled ? '' : 'none';
+
+    const prob = document.getElementById('aaSiteProblem');
+    prob.style.display = (!aaEnabled && d.site_problem) ? 'block' : 'none';
+    prob.textContent = d.site_problem ? 'Not ready to turn on yet. ' + d.site_problem : '';
+
+    document.getElementById('aaWaitMembers').textContent = d.waiting_members;
+    document.getElementById('aaWaitTickets').textContent = d.waiting_tickets;
+    document.getElementById('aaSent').textContent = d.sent;
+    document.getElementById('aaActivated').textContent = d.activated;
+    document.getElementById('aaBatch').value = d.batch;
+
+    const r = d.last_result;
+    let last = d.last_run ? 'Last check: ' + aaDate(d.last_run) + ' ' + d.last_run.slice(11, 16) + ' UTC' : 'Not run yet. Add the hourly cron job in cPanel.';
+    if (r && d.last_run) {
+      const bits = [];
+      if (r.created) bits.push(r.created + ' accounts created');
+      if (r.welcome_sent) bits.push(r.welcome_sent + ' welcome emails');
+      if (r.reminders_sent) bits.push(r.reminders_sent + ' reminders');
+      if (r.failed) bits.push(r.failed + ' emails failed');
+      if (r.expired_memberships) bits.push(r.expired_memberships + ' memberships expired');
+      last += bits.length ? ' · ' + bits.join(', ') : (r.skipped ? ' · ' + r.skipped : ' · nothing new');
+    }
+    if (d.reminded) last += ` · ${d.reminded} reminders sent in total`;
+    if (d.unsent) last += ` · ${d.unsent} still to retry`;
+    document.getElementById('aaLastRun').textContent = last;
+
+    const waitN = d.waiting_members + d.waiting_tickets;
+    document.getElementById('aaWaitTotal').textContent = waitN;
+    document.getElementById('aaWaitingTable').innerHTML = !waitN ? '<p class="empty-state">Nobody is waiting.</p>' : `
+      <table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Will get</th><th>Tickets</th></tr></thead><tbody>
+      ${d.waiting.map(p => `<tr>
+        <td>${esc((p.first_name + ' ' + p.last_name).trim() || '-')}</td>
+        <td>${esc(p.email)}</td>
+        <td>${p.kind === 'member'
+          ? `<span class="role-badge role-member">Member</span> ${esc(p.plan || '')} <small style="color:#6b7280">until ${esc(aaDate(p.expires))}</small>`
+          : '<span class="role-badge role-non_member">Non-member</span>'}</td>
+        <td>${p.tickets}</td></tr>`).join('')}
+      </tbody></table>
+      ${waitN > d.waiting.length ? `<p class="section-hint">Showing the first ${d.waiting.length}.</p>` : ''}`;
+
+    document.getElementById('aaSentTotal').textContent = d.sent + d.unsent + d.invalid;
+    document.getElementById('aaSentTable').innerHTML = !d.recent.length ? '<p class="empty-state">None yet.</p>' : `
+      <table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Type</th><th>Emailed</th><th>Reminder</th><th>Set up</th></tr></thead><tbody>
+      ${d.recent.map(a => `<tr>
+        <td>${esc(((a.first_name || '') + ' ' + (a.last_name || '')).trim() || '-')}</td>
+        <td>${esc(a.email)}</td>
+        <td>${a.kind === 'member' ? 'Member' : 'Non-member'}</td>
+        <td>${a.welcome_sent_at ? esc(aaDate(a.welcome_sent_at)) : `<span style="color:#b91c1c">${esc(a.last_error || 'Not yet')}</span>`}</td>
+        <td>${a.reminder_sent_at ? esc(aaDate(a.reminder_sent_at)) : '-'}</td>
+        <td>${a.activated_at ? '<i class="bi bi-check-circle-fill" style="color:#16a34a"></i> ' + esc(aaDate(a.activated_at)) : '-'}</td></tr>`).join('')}
+      </tbody></table>`;
+  }
+
+  document.getElementById('aaRefreshBtn')?.addEventListener('click', loadAutoAccounts);
+
+  document.getElementById('aaToggleBtn')?.addEventListener('click', async () => {
+    const turningOn = !aaEnabled;
+    if (turningOn) {
+      const n = document.getElementById('aaWaitMembers').textContent + ' members and ' +
+                document.getElementById('aaWaitTickets').textContent + ' ticket buyers';
+      if (!confirm(`Turn on automatic accounts?\n\nWithin the hour, accounts will start being created and emailed to the ${n} waiting, ` +
+                   `a batch every hour, and to every new Zeffy buyer from then on.\n\nThis sends real emails and can't be undone.`)) return;
+    }
+    const r = await api('auto_accounts_save', { enabled: turningOn });
+    aaShowMsg(r.success, r.success ? (turningOn ? 'Automatic accounts are on. The first batch goes out at the next hourly check.' : 'Automatic accounts are off. Nothing more will be sent.') : r.error);
+    loadAutoAccounts();
+  });
+
+  document.getElementById('aaSaveBatchBtn')?.addEventListener('click', async () => {
+    const r = await api('auto_accounts_save', { batch: parseInt(document.getElementById('aaBatch').value, 10) || 0 });
+    aaShowMsg(r.success, r.success ? 'Saved.' : r.error);
+  });
+
+  document.getElementById('aaRunBtn')?.addEventListener('click', async () => {
+    if (!confirm('Run a batch now? This sends real emails.')) return;
+    const btn = document.getElementById('aaRunBtn');
+    btn.disabled = true;
+    const r = await api('auto_accounts_run', {});
+    btn.disabled = false;
+    const x = r.result || {};
+    aaShowMsg(r.success, r.success ? `Done: ${x.created || 0} accounts created, ${x.welcome_sent || 0} welcome emails, ${x.reminders_sent || 0} reminders${x.failed ? ', ' + x.failed + ' failed' : ''}.` : r.error);
+    loadAutoAccounts();
+  });
+
+  async function aaSample(kind) {
+    const r = await api('auto_accounts_test_email', { kind });
+    aaShowMsg(r.success, r.success ? `Sample sent to ${r.to}. It's only a preview: the password and button in it don't work.` : r.error);
+  }
+  document.getElementById('aaSampleMemberBtn')?.addEventListener('click', () => aaSample('member'));
+  document.getElementById('aaSampleTicketBtn')?.addEventListener('click', () => aaSample('non_member'));
+
   // ── Users ─────────────────────────────────────────────────────────────────
   async function loadUsers() {
     const d = await api('get_users');

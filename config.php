@@ -51,6 +51,8 @@ define('EMAIL_VERIFY_EXPIRES',   86400); // 24h
 define('PASSWORD_RESET_EXPIRES', 3600);  // 1h
 define('INVITE_EXPIRES',         604800); // 7 days — admin-sent account invitations
 define('ZEFFY_LINK_EXPIRES',     86400);  // 24h — confirm a second email used on Zeffy
+define('AUTO_ACCOUNT_LINK_EXPIRES', 2592000); // 30 days: set-password link in an automatic account email
+define('AUTO_ACCOUNT_REMINDER_AFTER', 604800); // 7 days: remind people who haven't set up their account
 
 // Security
 define('MAX_LOGIN_ATTEMPTS', 5);
