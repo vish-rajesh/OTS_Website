@@ -113,12 +113,13 @@ try {
 
             // Ignore refund/cancellation/dispute events — only completed purchases activate.
             $eventType = strtolower((string)($input['eventType'] ?? $input['event'] ?? $input['type'] ?? ''));
-            if ($eventType && preg_match('/refund|cancel|dispute|fail|void/', $eventType)) {
-                echo json_encode(['success' => true, 'ignored' => true, 'message' => "Ignored event '$eventType'."]);
+            $norm  = ZeffyAPI::normalizePayment($payload);
+            if (($eventType && preg_match('/refund|cancel|dispute|fail|void/', $eventType)) || zeffyIsRefunded($norm)) {
+                $removed = zeffyRemoveRefunded($db, $norm);
+                echo json_encode(['success' => true, 'ignored' => true, 'removed' => $removed,
+                                  'message' => 'Refunded or cancelled payment: not counted.']);
                 break;
             }
-
-            $norm  = ZeffyAPI::normalizePayment($payload);
             $email = strtolower(trim($norm['buyer_email'] ?? ''));
             if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 // Respond 2xx so Zeffy doesn't retry a payload we simply can't map.
@@ -1664,7 +1665,7 @@ HTML);
                 break;
             }
 
-            $stats = ['rows' => 0, 'matched' => 0, 'activated' => 0, 'tickets' => 0, 'pending' => 0, 'skipped' => 0];
+            $stats = ['rows' => 0, 'matched' => 0, 'activated' => 0, 'tickets' => 0, 'pending' => 0, 'skipped' => 0, 'refunded' => 0];
             while (($data = fgetcsv($fh, 0, ',', '"', '\\')) !== false) {
                 // Skip fully blank lines.
                 if (count(array_filter($data, fn($v) => trim((string)$v) !== '')) === 0) continue;
@@ -1674,6 +1675,13 @@ HTML);
 
                 $norm  = zeffyCsvRowToNorm($assoc);
                 $stats['rows']++;
+
+                // Refunded/cancelled rows never count, and undo an earlier import of the same payment.
+                if (zeffyIsRefunded($norm)) {
+                    $stats['refunded'] += zeffyRemoveRefunded($db, $norm) > 0 ? 1 : 0;
+                    $stats['skipped']++;
+                    continue;
+                }
 
                 $email = strtolower(trim($norm['buyer_email'] ?? ''));
                 if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {

@@ -455,6 +455,27 @@ function zeffyResyncMembershipPlans(PDO $db): int {
     return $fixed;
 }
 
+/** True when a payment was refunded, cancelled, disputed or failed (never counts). */
+function zeffyIsRefunded(array $norm): bool {
+    return (bool)preg_match('/refund|cancel|dispute|fail|void|declin|chargeback/i', (string)($norm['status'] ?? ''));
+}
+
+/**
+ * Forget a refunded payment: drop it from waiting purchases and from any account's
+ * purchase list. A membership it already activated is left for an admin to end
+ * (Admin → Memberships → Deactivate), since the person may have renewed since.
+ * Returns how many records were removed.
+ */
+function zeffyRemoveRefunded(PDO $db, array $norm): int {
+    $email = strtolower(trim($norm['buyer_email'] ?? ''));
+    $zid   = zeffyDedupeId($norm + ['buyer_email' => $email]);
+    $n  = $db->prepare("DELETE FROM zeffy_pending_payments WHERE zeffy_id=?");
+    $n->execute([$zid]);
+    $m  = $db->prepare("DELETE FROM zeffy_purchases WHERE zeffy_id=?");
+    $m->execute([$zid]);
+    return $n->rowCount() + $m->rowCount();
+}
+
 /** Stash a payment we can't match to a user yet, for later reconciliation. */
 function zeffyStorePending(PDO $db, string $email, array $norm): void {
     $email = strtolower(trim($email));
