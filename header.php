@@ -42,7 +42,7 @@ $verifyError   = $_GET['verify_error'] ?? '';
         <span class="logo-text">Ottawa Tamil Sangam</span>
       </a>
 
-      <button id="navToggle" class="nav-toggle" aria-label="Toggle menu">
+      <button id="navToggle" class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="navList">
         <i class="bi bi-list"></i>
       </button>
 
@@ -258,16 +258,35 @@ $verifyError   = $_GET['verify_error'] ?? '';
   <!-- ═══ INLINE SCRIPTS ════════════════════════════════════════════════════════ -->
   <script>
   (function() {
-    // ── Mobile nav toggle ────────────────────────────────────────────────────
+    // ── Mobile menu (the ☰ button) ──────────────────────────────────────────
     const navToggle = document.getElementById('navToggle');
     const navList = document.getElementById('navList');
-    navToggle?.addEventListener('click', () => navList.classList.toggle('show'));
+    function setMenu(open) {
+      if (!navToggle || !navList) return;
+      navList.classList.toggle('show', open);
+      navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      navToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      navToggle.innerHTML = open ? '<i class="bi bi-x-lg"></i>' : '<i class="bi bi-list"></i>';
+    }
+    navToggle?.addEventListener('click', e => {
+      e.stopPropagation();
+      setMenu(!navList.classList.contains('show'));
+    });
+    // Tapping outside the header or pressing Escape closes it.
+    document.addEventListener('click', e => {
+      if (navList?.classList.contains('show') && !e.target.closest('.navbar')) setMenu(false);
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && navList?.classList.contains('show')) { setMenu(false); navToggle.focus(); }
+    });
 
-    // ── Dropdown menus ───────────────────────────────────────────────────────
+    // ── Dropdown menus ("About") ─────────────────────────────────────────────
     document.querySelectorAll('.dropdown-toggle').forEach(btn => {
+      btn.setAttribute('aria-expanded', 'false');
       btn.addEventListener('click', e => {
         e.preventDefault();
-        btn.closest('.dropdown').classList.toggle('open');
+        const open = btn.closest('.dropdown').classList.toggle('open');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
       });
     });
 

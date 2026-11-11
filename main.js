@@ -10,19 +10,8 @@ document.addEventListener('DOMContentLoaded', ()=>{
   document.getElementById('prev')?.addEventListener('click', ()=>{ idx=(idx-1+slides.length)%slides.length; show(idx); });
   setInterval(()=>{ idx=(idx+1)%slides.length; show(idx); }, 6000);
 
-  // Dropdown click toggle (for mobile & click)
-  document.querySelectorAll('.dropdown-toggle').forEach(btn=>{
-    btn.addEventListener('click', (e)=>{
-      e.preventDefault();
-      const dropdown = btn.closest('.dropdown');
-      dropdown.classList.toggle('open');
-    });
-  });
-
-  // Mobile nav toggle
-  const navToggle = document.getElementById('navToggle');
-  const navList = document.getElementById('navList');
-  navToggle?.addEventListener('click', ()=>{ navList.classList.toggle('show'); });
+  // The menu button and the "About" dropdown are handled in header.php, which is
+  // on every page. (Handling them here too made each tap open and then close them.)
 
   // simple lightbox for gallery images (delegated)
   document.querySelectorAll('.gallery-grid img').forEach(img=>{
