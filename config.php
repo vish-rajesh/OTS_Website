@@ -4,6 +4,16 @@ $OTS_SECRETS = [];
 $local = __DIR__ . '/config.local.php';
 if (is_file($local)) require $local;
 
+/**
+ * URL for a local CSS/JS file with its last-changed time attached
+ * ("styles.css?v=1794431780"). The server lets browsers keep these files for a
+ * week; a new ?v= after every update makes them fetch the new version at once.
+ */
+function asset(string $path): string {
+    $file = __DIR__ . '/' . ltrim($path, '/');
+    return $path . (is_file($file) ? '?v=' . filemtime($file) : '');
+}
+
 function env_secret(string $key, string $default = ''): string {
     $v = getenv($key);
     if ($v !== false && $v !== '') return $v;
@@ -29,6 +39,21 @@ function env_secret(string $key, string $default = ''): string {
 // Base site URL — NO trailing slash and NO page path (mail.php appends /verify.php etc.)
 define('SITE_URL',  env_secret('SITE_URL', 'http://localhost:8000'));
 define('SITE_NAME', 'Ottawa Tamil Sangam');
+
+/**
+ * Why SITE_URL isn't the site's permanent public address yet, or null when it is.
+ * Links that leave the site (emails, printed QR codes) must wait until this is null.
+ */
+function siteAddressProblem(): ?string {
+    $url  = SITE_URL;
+    $host = (string)parse_url($url, PHP_URL_HOST);
+    if (!str_starts_with($url, 'https://')) return 'The site address doesn\'t start with https:// yet (' . $url . ').';
+    if ($host === '' || $host === 'localhost' || filter_var($host, FILTER_VALIDATE_IP)) {
+        return 'The site is still on its temporary address (' . $url . ').';
+    }
+    if (str_contains($url, '/~')) return 'The site address still points at the temporary hosting folder (' . $url . ').';
+    return null;
+}
 
 // Cloudinary — leave empty to use local file storage instead
 define('CLOUDINARY_CLOUD_NAME', env_secret('CLOUDINARY_CLOUD_NAME'));

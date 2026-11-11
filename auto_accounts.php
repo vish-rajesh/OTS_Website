@@ -43,25 +43,24 @@ function autoAccountsBatchSize(): int {
  */
 function autoAccountsSiteUrlProblem(): ?string {
     if (MAIL_PROVIDER === 'log') return null;
-    $url  = SITE_URL;
-    $host = (string)parse_url($url, PHP_URL_HOST);
-    if (!str_starts_with($url, 'https://')) return 'The site address must start with https:// before accounts can be emailed.';
-    if ($host === '' || $host === 'localhost' || filter_var($host, FILTER_VALIDATE_IP)) {
-        return 'The site is still on its temporary address (' . $url . '). Switch the domain over first, so the links in the emails work.';
-    }
-    if (str_contains($url, '/~')) return 'The site address still points at the temporary hosting folder (' . $url . ').';
-    return null;
+    $p = siteAddressProblem();
+    return $p === null ? null : $p . ' Switch the domain over first, so the links in the emails work.';
 }
 
-/** Readable temporary password, e.g. "K7MQ-4XPA-92WD" (no 0/O/1/I/L to mix up). */
+/** Temporary password for a new automatic account, e.g. "Kp7mQ4xa". */
 function autoAccountTempPassword(): string {
-    $alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-    $out = '';
-    for ($i = 0; $i < 12; $i++) {
-        if ($i && $i % 4 === 0) $out .= '-';
-        $out .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+    // 8 characters with at least one capital, one small letter and one digit, e.g. "Kp7mQ4xa".
+    // Look-alike characters (O/o/0, I/l/1) are left out so it's easy to copy from the email.
+    $sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789'];
+    $all  = implode('', $sets);
+    $chars = [];
+    foreach ($sets as $set) $chars[] = $set[random_int(0, strlen($set) - 1)];
+    while (count($chars) < 8) $chars[] = $all[random_int(0, strlen($all) - 1)];
+    for ($i = count($chars) - 1; $i > 0; $i--) {      // shuffle so the required ones aren't always first
+        $j = random_int(0, $i);
+        [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
     }
-    return $out;
+    return implode('', $chars);
 }
 
 /** Verified account (login email or confirmed Zeffy email) for an address, if any. */

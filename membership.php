@@ -248,7 +248,7 @@ document.getElementById('verifyZeffyBtn')?.addEventListener('click', async () =>
 </main>
 
 <?php include_once "footer.php"; ?>
-<script src="main.js"></script>
+<script src="<?= asset('main.js') ?>"></script>
 <style>
 .membership-manage-card {
   background: var(--card, #f4ecd8);

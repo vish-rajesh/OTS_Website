@@ -138,7 +138,7 @@
 </div>
 
 <!-- Scripts -->
-<script src="main.js"></script>
+<script src="<?= asset('main.js') ?>"></script>
 <script>
 // Auth Modal functionality
 document.addEventListener("DOMContentLoaded", () => {

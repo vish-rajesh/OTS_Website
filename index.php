@@ -149,7 +149,7 @@ include_once "header.php";
 <?php include_once "footer.php"; ?>
 
 <!-- Scripts -->
-<script src="main.js"></script>
+<script src="<?= asset('main.js') ?>"></script>
 <script>
 // ── Image Slideshow ─────────────────────────────────────────────────────
 let currentIndex = 0;

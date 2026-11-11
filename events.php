@@ -11,6 +11,12 @@ if ($eventId) {
     $stmt = $db->prepare("SELECT * FROM events WHERE id=? AND is_published=1 LIMIT 1");
     $stmt->execute([$eventId]);
     $singleEvent = $stmt->fetch();
+    $agendaPages = 0;
+    if ($singleEvent) {
+        $ac = $db->prepare("SELECT COUNT(*) FROM event_agenda_images WHERE event_id=?");
+        $ac->execute([$eventId]);
+        $agendaPages = (int)$ac->fetchColumn();
+    }
 }
 
 include_once "header.php";
@@ -252,6 +258,11 @@ include_once "header.php";
       <?php if ($singleEvent['ticket_url']): ?>
       <a href="<?= e($singleEvent['ticket_url']) ?>" class="btn-register" target="_blank">
         <i class="bi bi-arrow-right-circle"></i> Get Tickets
+      </a>
+      <?php endif; ?>
+      <?php if (!empty($agendaPages)): ?>
+      <a href="agenda.php?e=<?= (int)$singleEvent['id'] ?>" class="btn-event-form btn-agenda">
+        <i class="bi bi-list-ol"></i> View Agenda
       </a>
       <?php endif; ?>
       <button class="btn-event-form btn-volunteer" id="volunteerFormBtn" style="display:none" onclick="openPublicForm('volunteer')">
@@ -738,7 +749,7 @@ include_once "header.php";
 
 <?php include_once "footer.php"; ?>
 
-<script src="main.js"></script>
+<script src="<?= asset('main.js') ?>"></script>
 <script>
 // Fade in
 const obs = new IntersectionObserver(entries =>

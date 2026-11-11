@@ -346,6 +346,46 @@ function _initSchema(PDO $db): void {
         last_error       TEXT
     )");
 
+    // Event agenda: images shown at agenda.php?e=<event>, reached by a QR code.
+    $db->exec("CREATE TABLE IF NOT EXISTS event_agenda_images (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id      INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+        image_url     TEXT    NOT NULL,
+        public_id     TEXT    NOT NULL DEFAULT '',
+        display_order INTEGER NOT NULL DEFAULT 0,
+        uploaded_by   INTEGER,
+        created_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_agenda_event ON event_agenda_images(event_id, display_order)");
+
+    // Member IDs: OTS-0001, OTS-0002, ... for every account, in the order accounts
+    // were created. A counter keeps the last number handed out, so a number is
+    // never given to anyone else even after its account is deleted, and a trigger
+    // numbers each new account however it is created (sign-up, invite, Zeffy).
+    $db->exec("CREATE TABLE IF NOT EXISTS member_number_seq (id INTEGER PRIMARY KEY CHECK (id = 1), last INTEGER NOT NULL)");
+    $db->beginTransaction();
+    try {
+        // Only the first run inserts the counter row; that run renumbers existing accounts.
+        if ($db->exec("INSERT OR IGNORE INTO member_number_seq (id, last) VALUES (1, 0)") === 1) {
+            $ids = $db->query("SELECT id FROM users ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
+            $upd = $db->prepare("UPDATE users SET membership_number=? WHERE id=?");
+            $n = 0;
+            foreach ($ids as $id) $upd->execute([sprintf('OTS-%04d', ++$n), $id]);
+            $db->prepare("UPDATE member_number_seq SET last=? WHERE id=1")->execute([$n]);
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        $db->rollBack();
+        throw $e;
+    }
+    $db->exec("CREATE TRIGGER IF NOT EXISTS users_member_number AFTER INSERT ON users
+        BEGIN
+            UPDATE member_number_seq SET last = last + 1 WHERE id = 1;
+            UPDATE users SET membership_number = printf('OTS-%04d', (SELECT last FROM member_number_seq WHERE id = 1))
+             WHERE id = NEW.id;
+        END");
+    try { $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_membership_number ON users(membership_number)"); } catch (PDOException) {}
+
     // account_status: 'active' | 'inactive' — soft-removal flag (no hard deletes)
     try { $db->exec("ALTER TABLE users ADD COLUMN account_status TEXT NOT NULL DEFAULT 'active'"); } catch (PDOException) {}
     // extra_roles: JSON array of additional roles beyond the primary role column
@@ -363,7 +403,7 @@ function _seedDefaults(PDO $db): void {
         }
         $hash = password_hash($initial, PASSWORD_DEFAULT);
         $db->prepare("INSERT INTO users (email,password,first_name,last_name,role,membership_number,membership_status,email_verified)
-                      VALUES (?,?,?,?,'admin','OTS-ADMIN','active',1)")
+                      VALUES (?,?,?,?,'admin',NULL,'active',1)")
            ->execute([env_secret('ADMIN_EMAIL', 'admin@ottawatamilsangam.com'), $hash, 'Admin', 'OTS']);
     } else {
         $db->exec("UPDATE users SET email_verified=1 WHERE role='admin' AND (email_verified IS NULL OR email_verified=0)");

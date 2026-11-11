@@ -139,7 +139,6 @@ function _mailResend(string $to, string $name, string $subject, string $html): b
     ]);
     $resp = curl_exec($ch);
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
 
     return $code >= 200 && $code < 300;
 }
@@ -264,7 +263,6 @@ function _contactMailResend(string $to, string $subject, string $html, string $r
         CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$apiKey,'Content-Type: application/json'], CURLOPT_TIMEOUT=>15]);
     $resp = curl_exec($ch);
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
     return $code >= 200 && $code < 300;
 }
 
@@ -482,6 +480,7 @@ function mailAutoAccount(string $to, string $name, string $kind, string $tempPas
         <p style="margin:0 0 6px"><strong>Username:</strong> {$email}</p>
         <p style="margin:0"><strong>Temporary password:</strong>
           <span style="font-family:Consolas,Menlo,monospace;font-size:1.05rem;letter-spacing:.06em;background:#f3f4f6;padding:2px 8px;border-radius:4px">{$pw}</span></p>
+        <p style="margin:6px 0 0;color:#6b7280;font-size:.8rem">Capital and small letters matter. Type it exactly as shown.</p>
       </div>
       <p>Click below to choose your own password. You can also log in at <a href="{$site}" style="color:#6b0f1a">{$h(SITE_URL)}</a>
          with the temporary password, and you'll be asked to choose a new one.</p>

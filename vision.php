@@ -82,7 +82,7 @@ $coreValues  = $db->query("SELECT * FROM vision_core_values ORDER BY display_ord
 </main>
 
 <?php include_once "footer.php"; ?>
-<script src="main.js"></script>
+<script src="<?= asset('main.js') ?>"></script>
 <script>
 const obs = new IntersectionObserver(entries => {
   entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); } });

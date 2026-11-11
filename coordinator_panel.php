@@ -21,8 +21,9 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css"/>
-  <link rel="stylesheet" href="admin_styles.css"/>
+  <link rel="stylesheet" href="<?= asset('styles.css') ?>"/>
+  <link rel="stylesheet" href="<?= asset('admin_styles.css') ?>"/>
+  <script src="<?= asset('agenda_admin.js') ?>"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap" rel="stylesheet"/>
   <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet"/>
@@ -34,8 +35,10 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
   <!-- ── Sidebar ─────────────────────────────────────────────────────────── -->
   <aside class="panel-sidebar coordinator-sidebar">
     <div class="sidebar-brand">
-      <img src="assets/ots_logo.png" alt="OTS" onerror="this.style.display='none'" class="sidebar-logo"/>
-      <span>OTS</span>
+      <a href="index.php" class="sidebar-home" title="Go to the website">
+        <img src="assets/ots_logo.png" alt="Ottawa Tamil Sangam website" onerror="this.style.display='none'" class="sidebar-logo"/>
+        <span>OTS</span>
+      </a>
       <button class="sidebar-collapse-btn" id="sidebarToggle" type="button" aria-label="Toggle sidebar" title="Collapse / expand sidebar"><i class="bi bi-chevron-double-left"></i></button>
     </div>
     <div class="sidebar-role-badge">
@@ -112,6 +115,7 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
 
     <!-- ── Events (edit only) ─────────────────────────────────────────────── -->
     <section class="tab-panel" id="tab-events">
+      <div data-agenda-main></div>
       <div class="panel-card">
         <h3>Edit Event Details</h3>
         <p class="section-hint">You can update event descriptions and images. Contact an admin to change dates, prices, or locations.</p>
@@ -663,6 +667,7 @@ async function loadEvents() {
       <td><span class="status-badge status-${ev.is_published?'confirmed':'draft'}">${ev.is_published?'Published':'Hidden'}</span></td>
       <td class="action-btns">
         <button class="btn-sm btn-outline" onclick="editEvent(${ev.id})"><i class="bi bi-pencil"></i> Edit</button>
+        <button class="btn-sm btn-outline" onclick="OTSAgenda.open(${ev.id})" title="Agenda images and QR code"><i class="bi bi-qr-code"></i> Agenda</button>
         ${!ev.is_upcoming ? `<button class="btn-sm btn-outline" onclick="openPhotoModal(${ev.id})"><i class="bi bi-images"></i> Photos</button>` : ''}
         ${canViewForms && ev.is_upcoming ? `<button class="btn-sm btn-outline" onclick="openEventForms(${ev.id},'${esc(ev.title).replace(/'/g,"\\'")}' )" title="Volunteer/Performer Forms"><i class="bi bi-person-lines-fill"></i> Forms</button>` : ''}
       </td>

@@ -58,7 +58,7 @@ $members = $db->query("SELECT * FROM committee_members ORDER BY display_order AS
 </main>
 
 <?php include_once "footer.php"; ?>
-<script src="main.js"></script>
+<script src="<?= asset('main.js') ?>"></script>
 <script>
 const obs = new IntersectionObserver(entries => {
   entries.forEach(e => {

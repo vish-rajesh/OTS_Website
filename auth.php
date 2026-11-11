@@ -256,7 +256,7 @@ function authRegister(array $data): array {
     if ($exists->fetch()) return ['success' => false, 'error' => 'That email is already registered.'];
 
     $hash    = password_hash($data['password'], PASSWORD_DEFAULT);
-    $memNum  = 'OTS-' . strtoupper(substr(md5($email . time()), 0, 8));
+    $memNum  = null;   // the database assigns the next member ID (OTS-0001, ...)
 
     // Generate verification token
     $verifyToken   = bin2hex(random_bytes(32));

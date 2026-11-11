@@ -12,8 +12,9 @@ $user = requireRole('admin');
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="admin_styles.css" />
+  <link rel="stylesheet" href="<?= asset('styles.css') ?>" />
+  <link rel="stylesheet" href="<?= asset('admin_styles.css') ?>" />
+  <script src="<?= asset('agenda_admin.js') ?>"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap"
@@ -28,8 +29,10 @@ $user = requireRole('admin');
     <!-- ── Sidebar ─────────────────────────────────────────────────────────── -->
     <aside class="panel-sidebar admin-sidebar">
       <div class="sidebar-brand">
-        <img src="assets/ots_logo.png" alt="OTS" onerror="this.style.display='none'" class="sidebar-logo" />
-        <span>OTS</span>
+        <a href="index.php" class="sidebar-home" title="Go to the website">
+          <img src="assets/ots_logo.png" alt="Ottawa Tamil Sangam website" onerror="this.style.display='none'" class="sidebar-logo"/>
+          <span>OTS</span>
+        </a>
         <button class="sidebar-collapse-btn" id="sidebarToggle" type="button" aria-label="Toggle sidebar"
           title="Collapse / expand sidebar"><i class="bi bi-chevron-double-left"></i></button>
       </div>
@@ -140,6 +143,7 @@ $user = requireRole('admin');
 
       <!-- ── Events ─────────────────────────────────────────────────────────── -->
       <section class="tab-panel" id="tab-events">
+        <div data-agenda-main></div>
         <div class="panel-card">
           <div class="panel-card-header">
             <h3>Events Management</h3>
@@ -324,7 +328,7 @@ $user = requireRole('admin');
           <div class="panel-card-header">
             <h3>User Management</h3>
             <div class="filter-bar">
-              <input type="text" id="userSearch" placeholder="Search name or email…" style="width:220px" />
+              <input type="text" id="userSearch" placeholder="Search name, email or member ID…" style="width:250px" />
               <select id="roleFilter">
                 <option value="">All Roles</option>
                 <option value="non_member">Non-Members</option>
@@ -397,7 +401,7 @@ $user = requireRole('admin');
           <div class="panel-card-header">
             <h3>Membership Management</h3>
             <div class="filter-bar">
-              <input type="text" id="memSearch" placeholder="Search name or email…" style="width:220px"
+              <input type="text" id="memSearch" placeholder="Search name, email or member ID…" style="width:250px"
                 oninput="filterMemberships()" />
               <select id="memStatusFilter" onchange="filterMemberships()">
                 <option value="">All Status</option>
@@ -1392,6 +1396,7 @@ $user = requireRole('admin');
       <td class="action-btns">
         <button class="btn-sm btn-outline" onclick="editEvent(${ev.id})"><i class="bi bi-pencil"></i></button>
         <button class="btn-sm btn-outline" onclick="openEventForms(${ev.id},'${esc(ev.title).replace(/'/g,"\\'")}' )" title="Manage Volunteer/Performer Forms"><i class="bi bi-person-lines-fill"></i> Forms</button>
+        <button class="btn-sm btn-outline" onclick="OTSAgenda.open(${ev.id})" title="Agenda images and QR code"><i class="bi bi-qr-code"></i> Agenda</button>
         ${!ev.is_upcoming ? `<button class="btn-sm btn-outline" onclick="openPhotoModal(${ev.id})"><i class="bi bi-images"></i> Photos</button>` : ''}
         <button class="btn-sm btn-danger" onclick="deleteEvent(${ev.id})"><i class="bi bi-trash"></i></button>
       </td>
@@ -2842,7 +2847,7 @@ $user = requireRole('admin');
     const role = document.getElementById('roleFilter')?.value || '';
     let users = allUsers.filter(u => {
       const allRoles = [u.role].concat(safeParseRoles(u.extra_roles));
-      return (!search || (u.first_name + ' ' + u.last_name + ' ' + u.email).toLowerCase().includes(search)) &&
+      return (!search || (u.first_name + ' ' + u.last_name + ' ' + u.email + ' ' + (u.membership_number || '')).toLowerCase().includes(search)) &&
         (!role || allRoles.includes(role));
     });
     const el = document.getElementById('usersTable');
@@ -2850,7 +2855,7 @@ $user = requireRole('admin');
       el.innerHTML = '<p class="empty-state">No users match.</p>';
       return;
     }
-    el.innerHTML = `<table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Member #</th><th>Expiry</th><th>Joined</th><th>Actions</th></tr></thead>
+    el.innerHTML = `<table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Member ID</th><th>Expiry</th><th>Joined</th><th>Actions</th></tr></thead>
     <tbody>${users.map(u => `<tr>
       <td><strong>${esc(u.first_name+' '+u.last_name)}</strong>${u.invite_pending==1?'<br><span class="status-badge status-pending" style="white-space:nowrap">Invite pending</span>':''}</td>
       <td>${esc(u.email)}${u.zeffy_email?`<br><small style="color:#6b7280">Zeffy: ${esc(u.zeffy_email)}</small>`:''}</td>
@@ -3197,7 +3202,7 @@ $user = requireRole('admin');
       el.innerHTML = '<p class="empty-state">No tickets found.</p>';
       return;
     }
-    el.innerHTML = `<table class="data-table"><thead><tr><th>Member</th><th>Membership #</th><th>Event</th><th>Date</th><th>Type</th><th>Qty</th><th>Total</th><th>Status</th><th>Purchased</th><th>Actions</th></tr></thead>
+    el.innerHTML = `<table class="data-table"><thead><tr><th>Member</th><th>Member ID</th><th>Event</th><th>Date</th><th>Type</th><th>Qty</th><th>Total</th><th>Status</th><th>Purchased</th><th>Actions</th></tr></thead>
     <tbody>${tix.map(t => `<tr>
       <td><strong>${esc(t.member_name)}</strong><br><small>${esc(t.member_email)}</small></td>
       <td>${esc(t.membership_number||'-')}</td>
@@ -3485,7 +3490,8 @@ $user = requireRole('admin');
 
     if (search) users = users.filter(u =>
       (u.first_name + ' ' + u.last_name).toLowerCase().includes(search) ||
-      (u.email || '').toLowerCase().includes(search)
+      (u.email || '').toLowerCase().includes(search) ||
+      (u.membership_number || '').toLowerCase().includes(search)
     );
     if (statusFilter) users = users.filter(u => (u.membership_status || 'none') === statusFilter);
 
@@ -3496,7 +3502,7 @@ $user = requireRole('admin');
     }
 
     el.innerHTML = `<table class="data-table">
-    <thead><tr><th>Member</th><th>Email</th><th>Member #</th><th>Status</th><th>Expiry</th><th>Actions</th></tr></thead>
+    <thead><tr><th>Member</th><th>Email</th><th>Member ID</th><th>Status</th><th>Expiry</th><th>Actions</th></tr></thead>
     <tbody>${users.map(u => {
       const status = u.membership_status || 'none';
       const isActive = status === 'active';

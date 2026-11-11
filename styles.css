@@ -3623,6 +3623,8 @@ main > .registration-cta {
 .btn-volunteer:hover { background: #a7f3d0; }
 .btn-performer { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
 .btn-performer:hover { background: #fde68a; }
+.btn-agenda { background: #fdf2f3; color: var(--maroon); border-color: #e7b9be; text-decoration: none; }
+.btn-agenda:hover { background: #f9e1e4; }
 
 /* ── Public Event Form Modal ───────────────────────────────────────────── */
 .public-form-modal-overlay {

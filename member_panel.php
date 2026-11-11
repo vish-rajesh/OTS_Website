@@ -13,8 +13,8 @@ $isMember = isActiveMember($user);
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css"/>
-  <link rel="stylesheet" href="admin_styles.css"/>
+  <link rel="stylesheet" href="<?= asset('styles.css') ?>"/>
+  <link rel="stylesheet" href="<?= asset('admin_styles.css') ?>"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 </head>
@@ -25,8 +25,10 @@ $isMember = isActiveMember($user);
   <!-- ── Sidebar ─────────────────────────────────────────────────────────── -->
   <aside class="panel-sidebar">
     <div class="sidebar-brand">
-      <img src="assets/ots_logo.png" alt="OTS" onerror="this.style.display='none'" class="sidebar-logo"/>
-      <span>OTS</span>
+      <a href="index.php" class="sidebar-home" title="Go to the website">
+        <img src="assets/ots_logo.png" alt="Ottawa Tamil Sangam website" onerror="this.style.display='none'" class="sidebar-logo"/>
+        <span>OTS</span>
+      </a>
       <button class="sidebar-collapse-btn" id="sidebarToggle" type="button" aria-label="Toggle sidebar" title="Collapse / expand sidebar"><i class="bi bi-chevron-double-left"></i></button>
     </div>
     <nav class="sidebar-nav">
@@ -57,6 +59,9 @@ $isMember = isActiveMember($user);
           <span class="role-badge role-member"><i class="bi bi-award"></i> Member</span>
           <?php else: ?>
           <span class="role-badge role-non-member">Non-Member</span>
+          <?php endif; ?>
+          <?php if (!empty($user['membership_number'])): ?>
+          <span class="member-id-chip" title="Your member ID">ID <?= e($user['membership_number']) ?></span>
           <?php endif; ?>
         </div>
       </div>

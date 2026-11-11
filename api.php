@@ -9,6 +9,7 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/mail.php';
 require_once __DIR__ . '/zeffy.php';
 require_once __DIR__ . '/auto_accounts.php';
+require_once __DIR__ . '/agenda_lib.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -987,6 +988,9 @@ HTML);
             // tickets references events(id) without ON DELETE CASCADE, so with
             // PRAGMA foreign_keys=ON the parent delete would fail. Remove them first.
             $db->prepare("DELETE FROM tickets WHERE event_id=?")->execute([$eid]);
+            foreach (agendaImages($db, $eid) as $img) {
+                if ($img['public_id'] !== '') _deleteFromCloudinary($img['public_id']);
+            }
             $db->prepare("DELETE FROM events WHERE id=?")->execute([$eid]);
             echo json_encode(['success' => true]);
             break;
@@ -1147,6 +1151,146 @@ HTML);
             $db = getDB();
             $db->prepare("UPDATE event_photos SET caption=? WHERE id=?")->execute([$caption, $photoId]);
             echo json_encode(['success' => true]);
+            break;
+
+        // ── EVENT AGENDA (images + QR code) ─────────────────────────────────
+        // Organisers manage agenda images per event; the public sees them at
+        // agenda.php?e=<id>, reached by a QR code. See agenda_lib.php.
+        case 'get_event_agenda':
+            requireRole(AGENDA_MANAGE_ROLES);
+            $db  = getDB();
+            $eid = (int)($_GET['event_id'] ?? 0);
+            $ev  = agendaEvent($db, $eid, true);
+            if (!$ev) { echo json_encode(['success' => false, 'error' => 'Event not found.']); break; }
+            $main = agendaMainEvent($db);
+            echo json_encode([
+                'success'      => true,
+                'event'        => $ev,
+                'images'       => agendaImages($db, $eid),
+                'url'          => agendaUrl($eid),
+                'max'          => AGENDA_MAX_IMAGES,
+                'is_main'      => $main['event'] && (int)$main['event']['id'] === $eid,
+                'pinned'       => (int)getSetting('agenda_main_event', '0') === $eid,
+                'site_problem' => siteAddressProblem(),
+            ]);
+            break;
+
+        case 'agenda_main_status':
+            requireRole(AGENDA_MANAGE_ROLES);
+            $main = agendaMainEvent(getDB());
+            echo json_encode([
+                'success'      => true,
+                'event'        => $main['event'],
+                'reason'       => $main['reason'],
+                'url'          => agendaUrl(null),
+                'site_problem' => siteAddressProblem(),
+            ]);
+            break;
+
+        case 'upload_agenda_image':
+            // New image, or a replacement for one already there (replace_id) that
+            // keeps its place in the agenda.
+            requireMethod('POST');
+            $user      = requireRole(AGENDA_MANAGE_ROLES);
+            $db        = getDB();
+            $eid       = (int)($_POST['event_id'] ?? 0);
+            $replaceId = (int)($_POST['replace_id'] ?? 0);
+            if (!agendaEvent($db, $eid, true)) { echo json_encode(['success' => false, 'error' => 'Event not found.']); break; }
+            if (empty($_FILES['photo'])) { echo json_encode(['success' => false, 'error' => 'Choose an image to upload.']); break; }
+            $old = null;
+            if ($replaceId) {
+                $st = $db->prepare("SELECT * FROM event_agenda_images WHERE id=? AND event_id=?");
+                $st->execute([$replaceId, $eid]);
+                $old = $st->fetch();
+                if (!$old) { echo json_encode(['success' => false, 'error' => 'That agenda page no longer exists. Refresh and try again.']); break; }
+            } elseif (count(agendaImages($db, $eid)) >= AGENDA_MAX_IMAGES) {
+                echo json_encode(['success' => false, 'error' => 'An agenda can have up to ' . AGENDA_MAX_IMAGES . ' pages. Remove one first.']); break;
+            }
+            $up = uploadToCloudinaryOrLocal($_FILES['photo'], $eid . '/agenda');
+            if (!$up['success']) { echo json_encode($up); break; }
+            if ($old) {
+                $db->prepare("UPDATE event_agenda_images SET image_url=?, public_id=?, uploaded_by=?, created_at=CURRENT_TIMESTAMP WHERE id=?")
+                   ->execute([$up['url'], $up['public_id'], $user['id'], $old['id']]);
+                if ($old['public_id'] !== '') _deleteFromCloudinary($old['public_id']);
+            } else {
+                $next = $db->prepare("SELECT COALESCE(MAX(display_order), 0) + 1 FROM event_agenda_images WHERE event_id=?");
+                $next->execute([$eid]);
+                $db->prepare("INSERT INTO event_agenda_images (event_id, image_url, public_id, display_order, uploaded_by) VALUES (?,?,?,?,?)")
+                   ->execute([$eid, $up['url'], $up['public_id'], (int)$next->fetchColumn(), $user['id']]);
+            }
+            echo json_encode(['success' => true, 'images' => agendaImages($db, $eid)]);
+            break;
+
+        case 'delete_agenda_image':
+        case 'move_agenda_image':
+            requireMethod('POST');
+            requireRole(AGENDA_MANAGE_ROLES);
+            $db = getDB();
+            $st = $db->prepare("SELECT * FROM event_agenda_images WHERE id=?");
+            $st->execute([(int)($input['id'] ?? 0)]);
+            $img = $st->fetch();
+            if (!$img) { echo json_encode(['success' => false, 'error' => 'That agenda page no longer exists. Refresh and try again.']); break; }
+            $eid  = (int)$img['event_id'];
+            $list = agendaImages($db, $eid);
+            $ids  = array_map(fn($r) => (int)$r['id'], $list);
+            $pos  = array_search((int)$img['id'], $ids, true);
+            if ($action === 'delete_agenda_image') {
+                $db->prepare("DELETE FROM event_agenda_images WHERE id=?")->execute([$img['id']]);
+                if ($img['public_id'] !== '') _deleteFromCloudinary($img['public_id']);
+                array_splice($ids, $pos, 1);
+            } else {
+                $to = $pos + ((int)($input['direction'] ?? 0) < 0 ? -1 : 1);
+                if ($to >= 0 && $to < count($ids)) [$ids[$pos], $ids[$to]] = [$ids[$to], $ids[$pos]];
+            }
+            $upd = $db->prepare("UPDATE event_agenda_images SET display_order=? WHERE id=?");
+            foreach ($ids as $i => $id) $upd->execute([$i + 1, $id]);
+            echo json_encode(['success' => true, 'images' => agendaImages($db, $eid)]);
+            break;
+
+        case 'clear_agenda':
+            requireMethod('POST');
+            requireRole(AGENDA_MANAGE_ROLES);
+            $db  = getDB();
+            $eid = (int)($input['event_id'] ?? 0);
+            foreach (agendaImages($db, $eid) as $img) {
+                if ($img['public_id'] !== '') _deleteFromCloudinary($img['public_id']);
+            }
+            $db->prepare("DELETE FROM event_agenda_images WHERE event_id=?")->execute([$eid]);
+            echo json_encode(['success' => true, 'images' => []]);
+            break;
+
+        case 'agenda_set_main':
+            // Pin an event to the main agenda QR (until its date passes), or 0 for automatic.
+            requireMethod('POST');
+            requireRole(AGENDA_MANAGE_ROLES);
+            $db  = getDB();
+            $eid = (int)($input['event_id'] ?? 0);
+            if ($eid) {
+                $ev = agendaEvent($db, $eid, true);
+                if (!$ev) { echo json_encode(['success' => false, 'error' => 'Event not found.']); break; }
+                if (!$ev['is_published']) { echo json_encode(['success' => false, 'error' => 'Publish the event first. The main agenda only shows published events.']); break; }
+                if ($ev['event_date'] && $ev['event_date'] < agendaToday()) { echo json_encode(['success' => false, 'error' => 'This event has already happened, so it can\'t be pinned.']); break; }
+            }
+            putSetting('agenda_main_event', (string)$eid);
+            $main = agendaMainEvent($db);
+            echo json_encode(['success' => true, 'event' => $main['event'], 'reason' => $main['reason']]);
+            break;
+
+        case 'agenda_qr':
+            // QR code image for an event's agenda (e=<id>) or the main agenda (no e).
+            // format=png|svg; download=1 saves it as a file.
+            requireRole(AGENDA_MANAGE_ROLES);
+            $eid = (int)($_GET['e'] ?? 0);
+            if ($eid && !agendaEvent(getDB(), $eid, true)) { http_response_code(404); echo json_encode(['success' => false, 'error' => 'Event not found.']); break; }
+            $format = ($_GET['format'] ?? 'png') === 'svg' ? 'svg' : 'png';
+            $qr = agendaQrImage(agendaUrl($eid ?: null), $format, (int)($_GET['size'] ?? 1000));
+            if (!$qr['ok']) { http_response_code(502); echo json_encode(['success' => false, 'error' => $qr['error']]); break; }
+            header('Content-Type: ' . $qr['type']);
+            header('Cache-Control: private, max-age=3600');
+            if (!empty($_GET['download'])) {
+                header('Content-Disposition: attachment; filename="ots-agenda-qr' . ($eid ? '-event-' . $eid : '') . '.' . $format . '"');
+            }
+            echo $qr['body'];
             break;
 
         // ── MEMBERSHIP COORDINATOR ──────────────────────────────────────────
@@ -1336,7 +1480,7 @@ HTML);
                    'tickets' => [['title' => 'Sample event', 'details' => '2x Members']]]
                 : ['plan' => null, 'expires' => null,
                    'tickets' => [['title' => 'Sample event', 'details' => '2x Non-members']]];
-            $ok = mailAutoAccount($me['email'], $me['first_name'], $kind, 'SAMPLE-ONLY-XXXX', 'sample-link-does-not-work',
+            $ok = mailAutoAccount($me['email'], $me['first_name'], $kind, 'Kp7mQ4xa', 'sample-link-does-not-work',
                                   $summary, !empty($input['reminder']));
             echo json_encode(['success' => $ok, 'error' => $ok ? null : 'The email could not be sent.', 'to' => $me['email']]);
             break;
@@ -1938,7 +2082,6 @@ function uploadToCloudinaryOrLocal(array $file, string $eventId): array {
         ]);
         $resp = curl_exec($ch);
         $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         if ($code === 200 && $resp) {
             $data = json_decode($resp, true);
@@ -2005,7 +2148,6 @@ function _deleteFromCloudinary(string $publicId): bool {
         CURLOPT_TIMEOUT        => 15,
     ]);
     $resp = curl_exec($ch);
-    curl_close($ch);
     $data = json_decode($resp, true);
     return isset($data['result']) && $data['result'] === 'ok';
 }
