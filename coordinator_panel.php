@@ -24,6 +24,7 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
   <link rel="stylesheet" href="<?= asset('styles.css') ?>"/>
   <link rel="stylesheet" href="<?= asset('admin_styles.css') ?>"/>
   <script src="<?= asset('agenda_admin.js') ?>"></script>
+  <script src="<?= asset('panel_mobile.js') ?>"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap" rel="stylesheet"/>
   <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet"/>
