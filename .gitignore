@@ -5,3 +5,6 @@ database/mail_log/
 uploads/*/*
 !uploads/*/.gitkeep
 .DS_Store
+
+# Slideshow photos uploaded through the admin panel live only on the server
+assets/OTS_pics/slide_*
