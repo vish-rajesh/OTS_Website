@@ -1,3 +1,6 @@
+/* Must stay the first line: browsers ignore an @import that comes after any other rule. */
+@import url("https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@400..800&family=Cinzel:wght@400..900&family=Noto+Serif+Display:ital,wght@0,100..900;1,100..900&display=swap");
+
 :root {
   --maroon: #6b0f1a;
   --maroon-light: #8b1f2a;
@@ -34,8 +37,6 @@ html {
   overflow-x: hidden; /* guard against incidental horizontal overflow / right-edge cutoff */
 }
 
-@import url("https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@400..800&family=Cinzel:wght@400..900&family=Noto+Serif+Display:ital,wght@0,100..900;1,100..900&display=swap");
-
 body {
   font-family: "Inter", "Baloo Thambi 2", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     Arial, sans-serif;
@@ -71,7 +72,7 @@ h6 {
 }
 
 h1 {
-  font-family: "Cinzel", Georgia, serif;
+  font-family: "Cinzel", "Baloo Thambi 2", Georgia, serif;   /* Cinzel has no Tamil letters; Baloo draws those */
   font-size: 3.1rem;
   margin-bottom: 1rem;
   letter-spacing: 0.02em;
