@@ -70,7 +70,9 @@ $verifyError   = $_GET['verify_error'] ?? '';
             <span class="role-badge role-<?= e(str_replace('_','-',$currentUser['role'])) ?>">
               <?= e(roleLabel($currentUser['role'])) ?>
             </span>
-            <?php elseif (($currentUser['membership_status'] ?? 'none') === 'none'): ?>
+            <?php elseif (isActiveMember($currentUser)): /* same rule as the member dashboard */ ?>
+            <span class="role-badge role-member">Member</span>
+            <?php else: ?>
             <span class="role-badge role-non-member">Non-Member</span>
             <?php endif; ?>
             <i class="bi bi-chevron-down"></i>
