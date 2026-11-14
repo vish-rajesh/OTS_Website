@@ -16,6 +16,7 @@ $user = requireRole('admin');
   <link rel="stylesheet" href="<?= asset('admin_styles.css') ?>" />
   <script src="<?= asset('agenda_admin.js') ?>"></script>
   <script src="<?= asset('panel_mobile.js') ?>"></script>
+  <script src="<?= asset('panel_sort.js') ?>"></script>
   <script src="<?= asset('sponsors_admin.js') ?>"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link
@@ -181,6 +182,15 @@ $user = requireRole('admin');
             <h3>Posts &amp; Announcements</h3>
             <button class="btn-primary" id="newPostBtn"><i class="bi bi-plus-lg"></i> New Post</button>
           </div>
+          <div class="filter-bar" style="margin-bottom:14px">
+            <select id="postSort" aria-label="Sort posts">
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="title">Title A–Z</option>
+              <option value="author">Author A–Z</option>
+              <option value="drafts">Drafts first</option>
+            </select>
+          </div>
           <div id="postsTable">
             <p class="loading-text">Loading…</p>
           </div>
@@ -307,8 +317,16 @@ $user = requireRole('admin');
               <span id="contactMsgBadge"
                 style="display:none;background:#6b0f1a;color:#fff;font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:999px;margin-left:6px"></span>
             </h3>
-            <button class="btn-outline btn-sm" id="refreshContactMsgs"><i class="bi bi-arrow-clockwise"></i>
-              Refresh</button>
+            <div class="filter-bar">
+              <select id="contactSort" aria-label="Sort messages">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="unread">Unread first</option>
+                <option value="name">Name A–Z</option>
+              </select>
+              <button class="btn-outline btn-sm" id="refreshContactMsgs"><i class="bi bi-arrow-clockwise"></i>
+                Refresh</button>
+            </div>
           </div>
           <p class="section-hint">Messages from the "Send Us a Message" form. Saved here so nothing is lost even if the
             email notification doesn't go through.</p>
@@ -433,6 +451,13 @@ $user = requireRole('admin');
                 <option value="none">Non-Member</option>
                 <option value="expired">Expired</option>
               </select>
+              <select id="memSort" aria-label="Sort members">
+                <option value="name">Name A–Z</option>
+                <option value="expiry_asc">Expiry: soonest first</option>
+                <option value="expiry_desc">Expiry: latest first</option>
+                <option value="status">Active first</option>
+                <option value="member_id">Member ID</option>
+              </select>
             </div>
           </div>
           <p class="section-hint">Activate memberships for users who have purchased externally. Set their plan, price
@@ -442,7 +467,18 @@ $user = requireRole('admin');
           </div>
         </div>
         <div class="panel-card" style="margin-top:20px">
-          <h3>Membership Purchase History</h3>
+          <div class="panel-card-header">
+            <h3>Membership Purchase History</h3>
+            <div class="filter-bar">
+              <select id="memHistSort" aria-label="Sort membership history">
+                <option value="recorded">Most recently recorded</option>
+                <option value="started_desc">Start date: newest first</option>
+                <option value="expires_asc">Expires: soonest first</option>
+                <option value="member">Member A–Z</option>
+                <option value="price_desc">Price: highest first</option>
+              </select>
+            </div>
+          </div>
           <p class="section-hint">All membership activations logged below.</p>
           <div id="membershipHistoryTable">
             <p class="loading-text">Loading…</p>
@@ -627,6 +663,14 @@ $user = requireRole('admin');
                 <option value="cancelled">Cancelled</option>
                 <option value="pending">Pending</option>
               </select>
+              <select id="ticketSort" aria-label="Sort tickets">
+                <option value="purchased_desc">Newest purchase first</option>
+                <option value="purchased_asc">Oldest purchase first</option>
+                <option value="event_date">Event date: newest first</option>
+                <option value="event">Event A–Z</option>
+                <option value="member">Member A–Z</option>
+                <option value="total_desc">Total: highest first</option>
+              </select>
             </div>
           </div>
           <div id="ticketsTable">
@@ -675,6 +719,16 @@ $user = requireRole('admin');
                 <option value="">All Buyers</option>
                 <option value="yes">Has Site Account</option>
                 <option value="no">No Site Account</option>
+              </select>
+              <select id="zsSort" aria-label="Sort purchases">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="amount_desc">Amount: highest first</option>
+                <option value="amount_asc">Amount: lowest first</option>
+                <option value="qty_desc">Most tickets first</option>
+                <option value="buyer">Buyer A–Z</option>
+                <option value="event">Event A–Z</option>
+                <option value="no_account">No site account first</option>
               </select>
               <button class="btn-outline btn-sm" id="zsExportBtn" type="button"><i class="bi bi-download"></i>
                 Download CSV</button>
@@ -896,6 +950,14 @@ $user = requireRole('admin');
       <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
         <span id="submissionCount" class="photo-count-badge"></span>
         <button class="btn-outline btn-sm" id="backToBuilderBtn"><i class="bi bi-arrow-left"></i> Back to Form</button>
+        <div class="filter-bar" style="margin-left:auto">
+          <select id="subSort" aria-label="Sort submissions">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="name">Name A–Z</option>
+            <option value="status">Pending first</option>
+          </select>
+        </div>
       </div>
       <div id="submissionsTable">
         <p class="loading-text">Loading…</p>
@@ -1312,11 +1374,9 @@ $user = requireRole('admin');
     allTickets = [],
     committeeTitles = [];
   const MY_ID = <?= (int)$user['id'] ?>;
-  // A sort choice remembered on this device (fine if the browser blocks storage).
-  const remembered = {
-    get: (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } },
-    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
-  };
+  // Sort menus (panel_sort.js): each list's choices, keyed by the <option> values in its toolbar.
+  const cmp = OTSSort.by;
+  const fullName = u => ((u.first_name || '') + ' ' + (u.last_name || '')).trim();
 
   async function api(action, data = null) {
     const opts = data ? {
@@ -1419,21 +1479,6 @@ $user = requireRole('admin');
     renderEventsTable();
   }
 
-  // Sort events. An event with no date yet counts as later than every dated one.
-  function sortEvents(list, mode) {
-    const byTitle = (a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' });
-    const day = ev => ev.event_date || '9999-12-31';
-    const byDate = dir => (a, b) => (day(a) < day(b) ? -dir : day(a) > day(b) ? dir : 0) || byTitle(a, b);
-    if (mode === 'date_asc') return list.sort(byDate(1));
-    if (mode === 'title') return list.sort(byTitle);
-    if (mode === 'added') return list.sort((a, b) => b.id - a.id);
-    if (mode === 'upcoming') {   // coming up soonest first, then past events newest first
-      const next = list.filter(e => +e.is_upcoming).sort(byDate(1));
-      return next.concat(list.filter(e => !+e.is_upcoming).sort(byDate(-1)));
-    }
-    return list.sort(byDate(-1));   // date_desc
-  }
-
   function renderEventsTable() {
     const el = document.getElementById('eventsTable');
     if (!allEvents.length) {
@@ -1442,10 +1487,10 @@ $user = requireRole('admin');
     }
     const q = (document.getElementById('eventSearch')?.value || '').trim().toLowerCase();
     const showAll = document.getElementById('showUnpublished')?.checked !== false;
-    const events = sortEvents(allEvents.filter(ev =>
+    const events = OTSSort.apply(allEvents.filter(ev =>
       (showAll || +ev.is_published) &&
       (!q || [ev.title, ev.title_tamil, ev.location].join(' ').toLowerCase().includes(q))
-    ), document.getElementById('eventSort')?.value || 'date_desc');
+    ), OTSSort.EVENTS, 'eventSort');
     if (!events.length) {
       el.innerHTML = '<p class="empty-state">No events match.</p>';
       return;
@@ -1467,16 +1512,9 @@ $user = requireRole('admin');
       </td>
     </tr>`).join('')}</tbody></table><p class="table-footer">${events.length === allEvents.length ? events.length + ' event' + (events.length !== 1 ? 's' : '') : events.length + ' of ' + allEvents.length + ' events'}</p>`;
   }
-  (() => {
-    const sort = document.getElementById('eventSort');
-    if (sort) {
-      sort.value = remembered.get('ots_event_sort', 'date_desc');
-      if (!sort.value) sort.value = 'date_desc';
-      sort.addEventListener('change', () => { remembered.set('ots_event_sort', sort.value); renderEventsTable(); });
-    }
-    document.getElementById('eventSearch')?.addEventListener('input', renderEventsTable);
-    document.getElementById('showUnpublished')?.addEventListener('change', renderEventsTable);
-  })();
+  OTSSort.bind('eventSort', 'events', renderEventsTable);
+  document.getElementById('eventSearch')?.addEventListener('input', renderEventsTable);
+  document.getElementById('showUnpublished')?.addEventListener('change', renderEventsTable);
 
   function openNewEvent() {
     editingEventId = null;
@@ -1866,14 +1904,28 @@ $user = requireRole('admin');
     document.getElementById('formBuilderModal').classList.remove('active');
     openModal('submissionsModal');
     const d = await api(`get_form_submissions&form_id=${formId}`);
-    const subs = d.submissions || [];
+    currentSubs = d.submissions || [];
     document.getElementById('submissionCount').innerHTML =
-      `<i class="bi bi-people"></i> ${subs.length} submission${subs.length!=1?'s':''}`;
-    if (!subs.length) {
+      `<i class="bi bi-people"></i> ${currentSubs.length} submission${currentSubs.length!=1?'s':''}`;
+    renderSubmissions();
+  }
+
+  let currentSubs = [];
+  const SUB_STATUS_ORDER = { pending: 0, approved: 1, rejected: 2 };
+  const SUB_SORTS = {
+    newest: (a, b) => cmp.date(a.submitted_at, b.submitted_at, -1) || b.id - a.id,
+    oldest: (a, b) => cmp.date(a.submitted_at, b.submitted_at) || a.id - b.id,
+    name:   (a, b) => cmp.text(fullName(a) || a.email || a.guest_email, fullName(b) || b.email || b.guest_email),
+    status: (a, b) => ((SUB_STATUS_ORDER[a.status] ?? 3) - (SUB_STATUS_ORDER[b.status] ?? 3)) || cmp.date(a.submitted_at, b.submitted_at, -1),
+  };
+  OTSSort.bind('subSort', 'submissions', () => renderSubmissions());
+
+  function renderSubmissions() {
+    if (!currentSubs.length) {
       document.getElementById('submissionsTable').innerHTML = '<p class="empty-state">No submissions yet.</p>';
       return;
     }
-    document.getElementById('submissionsTable').innerHTML = subs.map(s => `
+    document.getElementById('submissionsTable').innerHTML = OTSSort.apply(currentSubs, SUB_SORTS, 'subSort').map(s => `
     <div class="submission-card">
       <div class="submission-header">
         <div>
@@ -1904,6 +1956,8 @@ $user = requireRole('admin');
       id,
       status
     });
+    const sub = currentSubs.find(x => x.id == id);   // keep the sort and the badge in step
+    if (sub) { sub.status = status; renderSubmissions(); }
   }
 
   document.getElementById('closeSubmissionsModal')?.addEventListener('click', closeModals);
@@ -1924,6 +1978,14 @@ $user = requireRole('admin');
     renderPostsTable();
   }
 
+  const POST_SORTS = {
+    newest: (a, b) => cmp.date(a.created_at, b.created_at, -1) || b.id - a.id,
+    oldest: (a, b) => cmp.date(a.created_at, b.created_at) || a.id - b.id,
+    title:  (a, b) => cmp.text(a.title, b.title),
+    author: (a, b) => cmp.text(a.author_name, b.author_name) || cmp.date(a.created_at, b.created_at, -1),
+    drafts: (a, b) => (+a.is_published - +b.is_published) || cmp.date(a.created_at, b.created_at, -1),
+  };
+
   function renderPostsTable() {
     const el = document.getElementById('postsTable');
     if (!allPosts.length) {
@@ -1931,7 +1993,7 @@ $user = requireRole('admin');
       return;
     }
     el.innerHTML = `<table class="data-table"><thead><tr><th>Title</th><th>Type</th><th>Author</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
-    <tbody>${allPosts.map(p => `<tr>
+    <tbody>${OTSSort.apply(allPosts, POST_SORTS, 'postSort').map(p => `<tr>
       <td><strong>${esc(p.title)}</strong></td>
       <td><span class="badge badge-${p.post_type}">${p.post_type}</span></td>
       <td>${esc(p.author_name||'-')}${p.author_title?`<br><small class="text-muted">${esc(p.author_title)}</small>`:''}</td>
@@ -1943,6 +2005,8 @@ $user = requireRole('admin');
       </td>
     </tr>`).join('')}</tbody></table>`;
   }
+
+  OTSSort.bind('postSort', 'posts', renderPostsTable);
 
   function openNewPost() {
     editingPostId = null;
@@ -2739,11 +2803,25 @@ $user = requireRole('admin');
       count.style.display = 'none';
     }
 
-    if (!d.messages.length) {
+    contactMessages = d.messages || [];
+    renderContactMessages();
+  }
+
+  let contactMessages = [];
+  const CONTACT_SORTS = {
+    newest: (a, b) => cmp.date(a.created_at, b.created_at, -1) || b.id - a.id,
+    oldest: (a, b) => cmp.date(a.created_at, b.created_at) || a.id - b.id,
+    unread: (a, b) => (+a.is_read - +b.is_read) || cmp.date(a.created_at, b.created_at, -1),
+    name:   (a, b) => cmp.text(fullName(a), fullName(b)) || cmp.date(a.created_at, b.created_at, -1),
+  };
+
+  function renderContactMessages() {
+    const list = document.getElementById('contactMessagesList');
+    if (!contactMessages.length) {
       list.innerHTML = '<p class="empty-state" style="color:#6b7280;padding:8px 0">No messages yet.</p>';
       return;
     }
-    list.innerHTML = d.messages.map(m => `
+    list.innerHTML = OTSSort.apply(contactMessages, CONTACT_SORTS, 'contactSort').map(m => `
       <div class="contact-msg ${m.is_read == 0 ? 'unread' : ''}" data-id="${m.id}"
            style="border:1px solid #e5e7eb;border-left:4px solid ${m.is_read == 0 ? '#6b0f1a' : '#e5e7eb'};border-radius:8px;padding:14px 16px;margin-bottom:10px;background:${m.is_read == 0 ? '#fffaf5' : '#fff'}">
         <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
@@ -2774,6 +2852,7 @@ $user = requireRole('admin');
     }));
   }
   document.getElementById('refreshContactMsgs')?.addEventListener('click', loadContactMessages);
+  OTSSort.bind('contactSort', 'contact', renderContactMessages);
 
   async function loadContact() {
     loadContactMessages();
@@ -2918,22 +2997,18 @@ $user = requireRole('admin');
     renderUsersTable();
   }
 
-  // Sort users. Names compare without caring about capitals ("sangeetha" sits with the S's).
-  function sortUsers(list, mode) {
-    const name = u => ((u.first_name || '') + ' ' + (u.last_name || '')).trim();
-    const byName = (a, b) => name(a).localeCompare(name(b), undefined, { sensitivity: 'base' }) || a.id - b.id;
-    if (mode === 'name_desc') return list.sort((a, b) => byName(b, a));
-    if (mode === 'newest') return list.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '') || b.id - a.id);
-    if (mode === 'member_id') return list.sort((a, b) =>   // accounts without an ID go last
-      (a.membership_number ? 0 : 1) - (b.membership_number ? 0 : 1) ||
-      (a.membership_number || '').localeCompare(b.membership_number || '', undefined, { numeric: true }) || byName(a, b));
-    return list.sort(byName);
-  }
+  // Names compare without caring about capitals ("sangeetha" sits with the S's).
+  const USER_SORTS = {
+    name:      (a, b) => cmp.text(fullName(a), fullName(b)) || a.id - b.id,
+    name_desc: (a, b) => cmp.text(fullName(a), fullName(b), -1) || b.id - a.id,
+    newest:    (a, b) => cmp.date(a.created_at, b.created_at, -1) || b.id - a.id,
+    member_id: (a, b) => cmp.text(a.membership_number, b.membership_number) || cmp.text(fullName(a), fullName(b)),
+  };
 
   function renderUsersTable() {
     const search = (document.getElementById('userSearch')?.value || '').toLowerCase();
     const role = document.getElementById('roleFilter')?.value || '';
-    let users = sortUsers(allUsers.filter(u => {
+    let users = OTSSort.apply(allUsers.filter(u => {
       const allRoles = [u.role].concat(safeParseRoles(u.extra_roles));
       const roleOk = !role ? true
         : role === '__committee' ? !!(u.committee_title || '').trim()
@@ -2941,7 +3016,7 @@ $user = requireRole('admin');
         : allRoles.includes(role);
       return (!search || (u.first_name + ' ' + u.last_name + ' ' + u.email + ' ' + (u.membership_number || '') + ' ' + (u.committee_title || '')).toLowerCase().includes(search)) &&
         roleOk;
-    }), document.getElementById('userSort')?.value || 'name');
+    }), USER_SORTS, 'userSort');
     const el = document.getElementById('usersTable');
     if (!users.length) {
       el.innerHTML = '<p class="empty-state">No users match.</p>';
@@ -2967,13 +3042,7 @@ $user = requireRole('admin');
   }
   document.getElementById('userSearch')?.addEventListener('input', renderUsersTable);
   document.getElementById('roleFilter')?.addEventListener('change', renderUsersTable);
-  (() => {
-    const sort = document.getElementById('userSort');
-    if (!sort) return;
-    sort.value = remembered.get('ots_user_sort', 'name');
-    if (!sort.value) sort.value = 'name';
-    sort.addEventListener('change', () => { remembered.set('ots_user_sort', sort.value); renderUsersTable(); });
-  })();
+  OTSSort.bind('userSort', 'users', renderUsersTable);
 
   async function setUserStatus(id, status) {
     const u = allUsers.find(x => x.id == id);
@@ -3251,12 +3320,24 @@ $user = requireRole('admin');
     const search = (document.getElementById('zsSearch')?.value || '').toLowerCase();
     const ev = document.getElementById('zsEventFilter')?.value || '';
     const acct = document.getElementById('zsAccountFilter')?.value || '';
-    return allZeffySales.filter(p =>
+    return OTSSort.apply(allZeffySales.filter(p =>
       (!search || ((p.buyer_name || '') + ' ' + (p.buyer_email || '')).toLowerCase().includes(search)) &&
       (!ev || p.event === ev) &&
       (!acct || (acct === 'yes') === !!p.has_account)
-    );
+    ), ZS_SORTS, 'zsSort');
   }
+  // Ties (same day, same amount, ...) fall back to newest first.
+  const zsNewest = (a, b) => cmp.date(a.bought_at, b.bought_at, -1);
+  const ZS_SORTS = {
+    newest:      zsNewest,
+    oldest:      (a, b) => cmp.date(a.bought_at, b.bought_at),
+    amount_desc: (a, b) => cmp.num(a.amount, b.amount, -1) || zsNewest(a, b),
+    amount_asc:  (a, b) => cmp.num(a.amount, b.amount) || zsNewest(a, b),
+    qty_desc:    (a, b) => cmp.num(a.quantity, b.quantity, -1) || zsNewest(a, b),
+    buyer:       (a, b) => cmp.text(a.buyer_name || a.buyer_email, b.buyer_name || b.buyer_email) || zsNewest(a, b),
+    event:       (a, b) => cmp.text(a.event, b.event) || zsNewest(a, b),
+    no_account:  (a, b) => (!!a.has_account - !!b.has_account) || zsNewest(a, b),
+  };
 
   function renderZeffySalesTable() {
     const rows = filteredZeffySales();
@@ -3287,6 +3368,7 @@ $user = requireRole('admin');
   document.getElementById('zsSearch')?.addEventListener('input', renderZeffySalesTable);
   document.getElementById('zsEventFilter')?.addEventListener('change', renderZeffySalesTable);
   document.getElementById('zsAccountFilter')?.addEventListener('change', renderZeffySalesTable);
+  OTSSort.bind('zsSort', 'zeffy_sales', renderZeffySalesTable);
 
   document.getElementById('zsExportBtn')?.addEventListener('click', () => {
     const rows = filteredZeffySales();
@@ -3324,7 +3406,7 @@ $user = requireRole('admin');
 
   function renderTicketsTable() {
     const filter = document.getElementById('ticketStatusFilter')?.value || '';
-    let tix = filter ? allTickets.filter(t => t.status === filter) : allTickets;
+    let tix = OTSSort.apply(filter ? allTickets.filter(t => t.status === filter) : allTickets, TICKET_SORTS, 'ticketSort');
     const el = document.getElementById('ticketsTable');
     if (!tix.length) {
       el.innerHTML = '<p class="empty-state">No tickets found.</p>';
@@ -3348,6 +3430,15 @@ $user = requireRole('admin');
     </tr>`).join('')}</tbody></table><p class="table-footer">${tix.length} ticket${tix.length!=1?'s':''}</p>`;
   }
   document.getElementById('ticketStatusFilter')?.addEventListener('change', renderTicketsTable);
+  const TICKET_SORTS = {
+    purchased_desc: (a, b) => cmp.date(a.purchase_date, b.purchase_date, -1) || b.id - a.id,
+    purchased_asc:  (a, b) => cmp.date(a.purchase_date, b.purchase_date) || a.id - b.id,
+    event_date:     (a, b) => cmp.date(a.event_date, b.event_date, -1) || cmp.date(a.purchase_date, b.purchase_date, -1),
+    event:          (a, b) => cmp.text(a.event_title, b.event_title) || cmp.date(a.purchase_date, b.purchase_date, -1),
+    member:         (a, b) => cmp.text(a.member_name, b.member_name) || cmp.date(a.purchase_date, b.purchase_date, -1),
+    total_desc:     (a, b) => cmp.num(a.total_price, b.total_price, -1) || cmp.date(a.purchase_date, b.purchase_date, -1),
+  };
+  OTSSort.bind('ticketSort', 'tickets', renderTicketsTable);
   async function updateTicketStatus(id, status) {
     const d = await api('update_ticket_status', {
       id,
@@ -3611,6 +3702,25 @@ $user = requireRole('admin');
     renderMembershipsTable();
   }
 
+  const MEM_STATUS_ORDER = { active: 0, expired: 1, none: 2 };
+  const MEM_SORTS = {
+    name:        (a, b) => cmp.text(fullName(a), fullName(b)) || a.id - b.id,
+    expiry_asc:  (a, b) => cmp.date(a.membership_expiry, b.membership_expiry) || cmp.text(fullName(a), fullName(b)),
+    expiry_desc: (a, b) => cmp.date(a.membership_expiry, b.membership_expiry, -1) || cmp.text(fullName(a), fullName(b)),
+    status:      (a, b) => ((MEM_STATUS_ORDER[a.membership_status || 'none'] ?? 3) - (MEM_STATUS_ORDER[b.membership_status || 'none'] ?? 3))
+                        || cmp.text(fullName(a), fullName(b)),
+    member_id:   (a, b) => cmp.text(a.membership_number, b.membership_number) || cmp.text(fullName(a), fullName(b)),
+  };
+  const MEM_HIST_SORTS = {
+    recorded:     (a, b) => cmp.date(a.created_at, b.created_at, -1) || b.id - a.id,
+    started_desc: (a, b) => cmp.date(a.started_at, b.started_at, -1) || b.id - a.id,
+    expires_asc:  (a, b) => cmp.date(a.expires_at, b.expires_at) || cmp.text(a.member_name, b.member_name),
+    member:       (a, b) => cmp.text(a.member_name, b.member_name) || cmp.date(a.started_at, b.started_at, -1),
+    price_desc:   (a, b) => cmp.num(a.price_paid, b.price_paid, -1) || cmp.date(a.created_at, b.created_at, -1),
+  };
+  OTSSort.bind('memSort', 'memberships', renderMembershipsTable);
+  OTSSort.bind('memHistSort', 'membership_history', () => renderMembershipHistory());
+
   function renderMembershipsTable() {
     const search = (document.getElementById('memSearch')?.value || '').toLowerCase();
     const statusFilter = document.getElementById('memStatusFilter')?.value || '';
@@ -3622,6 +3732,7 @@ $user = requireRole('admin');
       (u.membership_number || '').toLowerCase().includes(search)
     );
     if (statusFilter) users = users.filter(u => (u.membership_status || 'none') === statusFilter);
+    users = OTSSort.apply(users, MEM_SORTS, 'memSort');
 
     const el = document.getElementById('membershipsTable');
     if (!users.length) {
@@ -3659,7 +3770,7 @@ $user = requireRole('admin');
     }
     el.innerHTML = `<table class="data-table">
     <thead><tr><th>Member</th><th>Plan</th><th>Price Paid</th><th>Started</th><th>Expires</th><th>Recurring</th><th>Status</th><th>Notes</th></tr></thead>
-    <tbody>${allMembershipHistory.map(m => `<tr>
+    <tbody>${OTSSort.apply(allMembershipHistory, MEM_HIST_SORTS, 'memHistSort').map(m => `<tr>
       <td><strong>${esc(m.member_name)}</strong><br><small>${esc(m.member_email)}</small></td>
       <td>${esc(m.tier_name || 'Standard')}</td>
       <td>$${parseFloat(m.price_paid||0).toFixed(2)}</td>

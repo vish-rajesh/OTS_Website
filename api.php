@@ -163,7 +163,10 @@ try {
 
         case 'get_posts':
             $db = getDB();
-            $published = isset($_GET['all']) && isAdmin() ? '' : 'WHERE is_published=1';
+            // Drafts too for the people who write posts (same roles as create/update_post), so they can finish them.
+            $viewer    = getCurrentUser();
+            $published = isset($_GET['all']) && $viewer && userHasRole($viewer, ['admin', 'coordinator', 'social_media'])
+                       ? '' : 'WHERE is_published=1';
             $rows = $db->query("SELECT p.*, u.first_name||' '||u.last_name AS author_name,
                                        u.role AS author_role, u.extra_roles AS author_extra_roles, u.committee_title AS author_committee_title
                                 FROM posts p LEFT JOIN users u ON p.created_by=u.id
@@ -2050,7 +2053,7 @@ HTML);
                         u.membership_number, u.membership_status
                  FROM memberships m
                  JOIN users u ON m.user_id=u.id
-                 ORDER BY m.created_at DESC"
+                 ORDER BY m.created_at DESC, m.id DESC"
             )->fetchAll();
             echo json_encode(['success' => true, 'memberships' => $rows]);
             break;

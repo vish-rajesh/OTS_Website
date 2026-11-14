@@ -366,6 +366,8 @@ body.panel-body {
 }
 .status-confirmed { background: #d1fae5; color: #065f46; }
 .status-cancelled { background: #fee2e2; color: #b91c1c; }
+.status-approved  { background: #d1fae5; color: #065f46; }   /* form submissions */
+.status-rejected  { background: #fee2e2; color: #b91c1c; }
 .status-pending   { background: #fef3c7; color: #92400e; }
 .status-draft     { background: #f3f4f6; color: #6b7280; }
 .status-inactive  { background: #fee2e2; color: #991b1b; }

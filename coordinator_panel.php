@@ -26,6 +26,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
   <link rel="stylesheet" href="<?= asset('admin_styles.css') ?>"/>
   <script src="<?= asset('agenda_admin.js') ?>"></script>
   <script src="<?= asset('panel_mobile.js') ?>"></script>
+  <script src="<?= asset('panel_sort.js') ?>"></script>
   <?php if ($canSponsors): ?><script src="<?= asset('sponsors_admin.js') ?>"></script><?php endif; ?>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -115,6 +116,14 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
           <h3>Posts &amp; Announcements</h3>
           <button class="btn-primary" id="newPostBtn"><i class="bi bi-plus-lg"></i> New Post</button>
         </div>
+        <div class="filter-bar" style="margin-bottom:14px">
+          <select id="postSort" aria-label="Sort posts">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="title">Title A–Z</option>
+            <option value="drafts">Drafts first</option>
+          </select>
+        </div>
         <div id="postsTable"><p class="loading-text">Loading…</p></div>
       </div>
     </section>
@@ -190,13 +199,19 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
           <h3>Member Accounts</h3>
           <button class="btn-primary" id="newMemberAccountBtn"><i class="bi bi-plus-lg"></i> Add Member</button>
         </div>
-        <p class="section-hint">Add, edit, or deactivate member accounts. Deactivated accounts are flagged INACTIVE, and no data is permanently deleted.</p>
+        <p class="section-hint">Add, edit, or deactivate member accounts. Deactivated accounts can't sign in, but nothing is deleted: reactivate them at any time.</p>
         <div class="filter-bar" style="margin-bottom:12px">
           <input type="text" id="memberSearch" placeholder="Search name or email…" style="width:260px" oninput="filterMembersList()"/>
           <select id="memberStatusFilter" onchange="filterMembersList()">
             <option value="">All Status</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
+          </select>
+          <select id="memberSort" aria-label="Sort members">
+            <option value="name">Name A–Z</option>
+            <option value="name_desc">Name Z–A</option>
+            <option value="newest">Newest accounts first</option>
+            <option value="expiry_asc">Membership expiry: soonest first</option>
           </select>
         </div>
         <div id="memberAccountsTable"><p class="loading-text">Loading…</p></div>
@@ -517,6 +532,14 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
       <button class="btn-outline btn-sm" id="backToBuilderBtn"><i class="bi bi-arrow-left"></i> Back to Form</button>
       <?php endif; ?>
       <button class="btn-outline btn-sm" id="backToFormsFromSubBtn"><i class="bi bi-arrow-left"></i> Back to Forms</button>
+      <div class="filter-bar" style="margin-left:auto">
+        <select id="subSort" aria-label="Sort submissions">
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="name">Name A–Z</option>
+          <option value="status">Pending first</option>
+        </select>
+      </div>
     </div>
     <div id="submissionsTable"><p class="loading-text">Loading…</p></div>
   </div>
@@ -537,6 +560,9 @@ let editingEventId  = null;
 const siteEditors   = {};
 let allPostsData    = [];
 let allEventsData   = [];
+// Sort menus (panel_sort.js): each list's choices, keyed by the <option> values in its toolbar.
+const cmp = OTSSort.by;
+const fullName = u => ((u.first_name || '') + ' ' + (u.last_name || '')).trim();
 
 async function api(action, data = null) {
   const opts = data
@@ -589,11 +615,19 @@ async function loadPosts() {
   renderPostsTable();
 }
 
+const POST_SORTS = {
+  newest: (a, b) => cmp.date(a.created_at, b.created_at, -1) || b.id - a.id,
+  oldest: (a, b) => cmp.date(a.created_at, b.created_at) || a.id - b.id,
+  title:  (a, b) => cmp.text(a.title, b.title),
+  drafts: (a, b) => (+a.is_published - +b.is_published) || cmp.date(a.created_at, b.created_at, -1),
+};
+OTSSort.bind('postSort', 'posts', () => renderPostsTable());
+
 function renderPostsTable() {
   const el = document.getElementById('postsTable');
   if (!allPostsData.length) { el.innerHTML = '<p class="empty-state">No posts yet. Create your first!</p>'; return; }
   el.innerHTML = `<table class="data-table"><thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
-    <tbody>${allPostsData.map(p => `<tr>
+    <tbody>${OTSSort.apply(allPostsData, POST_SORTS, 'postSort').map(p => `<tr>
       <td><strong>${esc(p.title)}</strong></td>
       <td><span class="badge badge-${p.post_type}">${p.post_type}</span></td>
       <td><span class="status-badge status-${p.is_published?'confirmed':'draft'}">${p.is_published?'Published':'Draft'}</span></td>
@@ -682,28 +716,13 @@ async function loadEvents() {
   renderEventsTable();
 }
 
-// Sort events. An event with no date yet counts as later than every dated one.
-function sortEvents(list, mode) {
-  const byTitle = (a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' });
-  const day = ev => ev.event_date || '9999-12-31';
-  const byDate = dir => (a, b) => (day(a) < day(b) ? -dir : day(a) > day(b) ? dir : 0) || byTitle(a, b);
-  if (mode === 'date_asc') return list.sort(byDate(1));
-  if (mode === 'title') return list.sort(byTitle);
-  if (mode === 'added') return list.sort((a, b) => b.id - a.id);
-  if (mode === 'upcoming') {   // coming up soonest first, then past events newest first
-    const next = list.filter(e => +e.is_upcoming).sort(byDate(1));
-    return next.concat(list.filter(e => !+e.is_upcoming).sort(byDate(-1)));
-  }
-  return list.sort(byDate(-1));   // date_desc
-}
-
 function renderEventsTable() {
   const el = document.getElementById('eventsTable');
   if (!allEventsData.length) { el.innerHTML = '<p class="empty-state">No events found.</p>'; return; }
   const q = (document.getElementById('eventSearch')?.value || '').trim().toLowerCase();
-  const events = sortEvents(allEventsData.filter(ev =>
+  const events = OTSSort.apply(allEventsData.filter(ev =>
     !q || [ev.title, ev.title_tamil, ev.location].join(' ').toLowerCase().includes(q)
-  ), document.getElementById('eventSort')?.value || 'date_desc');
+  ), OTSSort.EVENTS, 'eventSort');
   if (!events.length) { el.innerHTML = '<p class="empty-state">No events match.</p>'; return; }
   el.innerHTML = `<table class="data-table"><thead><tr><th>Event</th><th>Date</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>${events.map(ev => `<tr>
@@ -719,15 +738,8 @@ function renderEventsTable() {
       </td>
     </tr>`).join('')}</tbody></table><p class="table-footer">${events.length === allEventsData.length ? events.length + ' event' + (events.length !== 1 ? 's' : '') : events.length + ' of ' + allEventsData.length + ' events'}</p>`;
 }
-(() => {
-  const sort = document.getElementById('eventSort');
-  if (sort) {
-    try { sort.value = localStorage.getItem('ots_event_sort') || 'date_desc'; } catch (e) {}
-    if (!sort.value) sort.value = 'date_desc';
-    sort.addEventListener('change', () => { try { localStorage.setItem('ots_event_sort', sort.value); } catch (e) {} renderEventsTable(); });
-  }
-  document.getElementById('eventSearch')?.addEventListener('input', renderEventsTable);
-})();
+OTSSort.bind('eventSort', 'events', renderEventsTable);
+document.getElementById('eventSearch')?.addEventListener('input', renderEventsTable);
 
 function editEvent(id) {
   const ev = allEventsData.find(e => e.id == id);
@@ -1097,6 +1109,13 @@ window.addEventListener('DOMContentLoaded', () => {
 
 // ── Member Accounts (Membership Coordinator) ──────────────────────────────
 let allMemberAccounts = [], editingMaId = null;
+const MEMBER_SORTS = {
+  name:       (a, b) => cmp.text(fullName(a), fullName(b)) || a.id - b.id,
+  name_desc:  (a, b) => cmp.text(fullName(a), fullName(b), -1) || b.id - a.id,
+  newest:     (a, b) => cmp.date(a.created_at, b.created_at, -1) || b.id - a.id,
+  expiry_asc: (a, b) => cmp.date(a.membership_expiry, b.membership_expiry) || cmp.text(fullName(a), fullName(b)),
+};
+OTSSort.bind('memberSort', 'member_accounts', () => filterMembersList());
 
 async function loadMemberAccounts() {
   const d = await api('get_members_list');
@@ -1107,10 +1126,10 @@ async function loadMemberAccounts() {
 function filterMembersList() {
   const q      = (document.getElementById('memberSearch')?.value || '').toLowerCase();
   const status = document.getElementById('memberStatusFilter')?.value || '';
-  const list   = allMemberAccounts.filter(u =>
+  const list   = OTSSort.apply(allMemberAccounts.filter(u =>
     (!q      || u.email.toLowerCase().includes(q) || (u.first_name+' '+u.last_name).toLowerCase().includes(q)) &&
     (!status || (u.account_status || 'active') === status)
-  );
+  ), MEMBER_SORTS, 'memberSort');
   const el = document.getElementById('memberAccountsTable');
   if (!list.length) {
     el.innerHTML = '<p class="empty-state">No members found.</p>'; return;
@@ -1586,10 +1605,24 @@ async function openSubmissions(formId, formTitle) {
   document.getElementById('formBuilderModal')?.classList.remove('active');
   openModal('submissionsModal');
   const d = await api(`get_form_submissions&form_id=${formId}`);
-  const subs = d.submissions || [];
-  document.getElementById('submissionCount').innerHTML = `<i class="bi bi-people"></i> ${subs.length} submission${subs.length!=1?'s':''}`;
-  if (!subs.length) { document.getElementById('submissionsTable').innerHTML = '<p class="empty-state">No submissions yet.</p>'; return; }
-  document.getElementById('submissionsTable').innerHTML = subs.map(s => `
+  currentSubs = d.submissions || [];
+  document.getElementById('submissionCount').innerHTML = `<i class="bi bi-people"></i> ${currentSubs.length} submission${currentSubs.length!=1?'s':''}`;
+  renderSubmissions();
+}
+
+let currentSubs = [];
+const SUB_STATUS_ORDER = { pending: 0, approved: 1, rejected: 2 };
+const SUB_SORTS = {
+  newest: (a, b) => cmp.date(a.submitted_at, b.submitted_at, -1) || b.id - a.id,
+  oldest: (a, b) => cmp.date(a.submitted_at, b.submitted_at) || a.id - b.id,
+  name:   (a, b) => cmp.text(fullName(a) || a.email || a.guest_email, fullName(b) || b.email || b.guest_email),
+  status: (a, b) => ((SUB_STATUS_ORDER[a.status] ?? 3) - (SUB_STATUS_ORDER[b.status] ?? 3)) || cmp.date(a.submitted_at, b.submitted_at, -1),
+};
+OTSSort.bind('subSort', 'submissions', () => renderSubmissions());
+
+function renderSubmissions() {
+  if (!currentSubs.length) { document.getElementById('submissionsTable').innerHTML = '<p class="empty-state">No submissions yet.</p>'; return; }
+  document.getElementById('submissionsTable').innerHTML = OTSSort.apply(currentSubs, SUB_SORTS, 'subSort').map(s => `
     <div class="submission-card">
       <div class="submission-header">
         <div>
@@ -1616,6 +1649,8 @@ async function openSubmissions(formId, formTitle) {
 
 async function updateSubStatus(id, status) {
   await api('update_submission_status', { id, status });
+  const sub = currentSubs.find(x => x.id == id);   // keep the sort and the badge in step
+  if (sub) { sub.status = status; renderSubmissions(); }
 }
 
 document.getElementById('closeSubmissionsModal')?.addEventListener('click', closeModals);
