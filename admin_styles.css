@@ -1474,3 +1474,15 @@ div:has(> table.data-table) { overflow-x: auto; -webkit-overflow-scrolling: touc
   .sp-pill { grid-column: 2; justify-self: start; }
   .sp-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
+/* Custom sponsor type: tag icon in the panel; label preview next to the name */
+.sp-custom-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; border-radius: 50%;
+  background: linear-gradient(180deg, #f3d98a 0%, var(--gold) 100%); border: 1px solid rgba(143, 106, 20, .45);
+  color: var(--accent); font-size: 45%; box-shadow: 0 2px 4px rgba(60, 20, 10, .15); }
+.sp-tier-opt .sp-custom-icon { font-size: 1.4rem; }
+.sp-tier-head .sp-custom-icon { font-size: .8rem; }
+.sp-custom-label { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; vertical-align: 2px;
+  background: linear-gradient(180deg, #f3d98a 0%, var(--gold) 100%); color: var(--accent);
+  font-size: .64rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+#spCustomWrap small { display: block; margin-top: 4px; color: var(--text-muted); }
+
+#spCustomWrap[hidden] { display: none; }

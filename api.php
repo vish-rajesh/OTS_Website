@@ -1164,7 +1164,7 @@ HTML);
             foreach (SPONSOR_TIERS as $slug => $t) $tiers[] = ['slug' => $slug, 'label' => $t['label'], 'sticker' => sponsorStickerUrl($slug)];
             $rows = array_map(function ($r) use ($today) {
                 $r['sticker']    = sponsorStickerUrl($r['tier']);
-                $r['tier_label'] = sponsorTierLabel($r['tier']);
+                $r['tier_label'] = sponsorTierLabel($r['tier'], $r['custom_label'] ?? '');
                 $r['logo_small'] = sponsorLogoUrl($r['logo_url']);
                 $r['ended']      = !empty($r['show_until']) && $r['show_until'] < $today;
                 return $r;
@@ -1186,6 +1186,11 @@ HTML);
             $active = !empty($_POST['is_active']) && $_POST['is_active'] !== '0' ? 1 : 0;
             if ($name === '' || mb_strlen($name) > 120) { echo json_encode(['success' => false, 'error' => 'Enter the sponsor\'s name (up to 120 characters).']); break; }
             if (!isset(SPONSOR_TIERS[$tier])) { echo json_encode(['success' => false, 'error' => 'Choose a sponsor type.']); break; }
+            // Custom type: the organiser's own label replaces the sticker.
+            $customLabel = $tier === 'custom' ? trim((string)($_POST['custom_label'] ?? '')) : '';
+            if ($tier === 'custom' && ($customLabel === '' || mb_strlen($customLabel) > SPONSOR_CUSTOM_LABEL_MAX)) {
+                echo json_encode(['success' => false, 'error' => 'Enter the label to show on the logo (up to ' . SPONSOR_CUSTOM_LABEL_MAX . ' characters), for example Media Partner.']); break;
+            }
             $cleanSite = sponsorCleanWebsite($site);
             if ($site !== '' && $cleanSite === '') { echo json_encode(['success' => false, 'error' => 'The website doesn\'t look like a web address. Use something like example.com, or leave it blank.']); break; }
             if ($until !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $until)) { echo json_encode(['success' => false, 'error' => 'Pick a valid "show until" date, or leave it blank.']); break; }
@@ -1207,12 +1212,12 @@ HTML);
                 // Moving to another tier puts it at the end of that tier.
                 $order = (int)$old['display_order'];
                 if ($old['tier'] !== $tier) { $o = $db->prepare("SELECT COALESCE(MAX(display_order),0)+1 FROM sponsors WHERE tier=?"); $o->execute([$tier]); $order = (int)$o->fetchColumn(); }
-                $db->prepare("UPDATE sponsors SET name=?, tier=?, logo_url=?, public_id=?, website_url=?, show_until=?, is_active=?, display_order=?, updated_at=CURRENT_TIMESTAMP WHERE id=?")
-                   ->execute([$name, $tier, $logo, $pid, $cleanSite, $until ?: null, $active, $order, $id]);
+                $db->prepare("UPDATE sponsors SET name=?, tier=?, custom_label=?, logo_url=?, public_id=?, website_url=?, show_until=?, is_active=?, display_order=?, updated_at=CURRENT_TIMESTAMP WHERE id=?")
+                   ->execute([$name, $tier, $customLabel, $logo, $pid, $cleanSite, $until ?: null, $active, $order, $id]);
             } else {
                 $o = $db->prepare("SELECT COALESCE(MAX(display_order),0)+1 FROM sponsors WHERE tier=?"); $o->execute([$tier]);
-                $db->prepare("INSERT INTO sponsors (name, tier, logo_url, public_id, website_url, show_until, is_active, display_order, created_by) VALUES (?,?,?,?,?,?,?,?,?)")
-                   ->execute([$name, $tier, $logo, $pid, $cleanSite, $until ?: null, $active, (int)$o->fetchColumn(), $user['id']]);
+                $db->prepare("INSERT INTO sponsors (name, tier, custom_label, logo_url, public_id, website_url, show_until, is_active, display_order, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)")
+                   ->execute([$name, $tier, $customLabel, $logo, $pid, $cleanSite, $until ?: null, $active, (int)$o->fetchColumn(), $user['id']]);
                 $id = (int)$db->lastInsertId();
             }
             echo json_encode(['success' => true, 'id' => $id]);

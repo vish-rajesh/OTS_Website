@@ -23,6 +23,14 @@
   }
 
   let root = null, state = { sponsors: [], tiers: [], today: '' }, editing = null, busy = false;
+  const CUSTOM_MAX = 30;
+  // Custom type: no sticker. Icon in the panel, the organiser's own label on the website.
+  const tierIcon = (sticker, size) => sticker
+    ? `<img src="${esc(sticker)}" alt="" width="${size}" height="${size}">`
+    : `<span class="sp-custom-icon" style="width:${size}px;height:${size}px"><i class="bi bi-tag-fill"></i></span>`;
+  const badgeHtml = s => s.sticker
+    ? `<img class="sponsor-sticker" src="${esc(s.sticker)}" alt="${esc(s.tier_label)}" width="42" height="42">`
+    : `<span class="sponsor-tag">${esc(s.tier_label)}</span>`;
 
   function msg(text, ok = false) {
     const el = root.querySelector('[data-sp-msg]');
@@ -78,13 +86,13 @@
         const rows = state.sponsors.filter(s => s.tier === t.slug);
         if (!rows.length) return '';
         return `<div class="sp-tier">
-          <h4 class="sp-tier-head"><img src="${esc(t.sticker)}" alt="" width="30" height="30"> ${esc(t.label)} <span class="sp-count">${rows.length}</span></h4>
+          <h4 class="sp-tier-head">${tierIcon(t.sticker, 30)} ${esc(t.slug === 'custom' ? 'Custom (your own label)' : t.label)} <span class="sp-count">${rows.length}</span></h4>
           ${rows.map((s, i) => {
             const [label, cls] = statusOf(s);
             return `<div class="sp-row" data-id="${s.id}">
               <div class="sp-logo"><img src="${esc(s.logo_small)}" alt="${esc(s.name)} logo" loading="lazy"></div>
               <div class="sp-info">
-                <strong>${esc(s.name)}</strong>
+                <strong>${esc(s.name)}</strong>${s.tier === 'custom' ? ` <span class="sp-custom-label">${esc(s.tier_label)}</span>` : ''}
                 <span class="sp-meta">${s.website_url ? `<a href="${esc(s.website_url)}" target="_blank" rel="noopener">${esc(s.website_url.replace(/^https?:\/\//, ''))}</a>` : 'No website link'}${s.show_until ? ' · until ' + esc(s.show_until) : ''}</span>
               </div>
               <span class="sp-pill ${cls}">${esc(label)}</span>
@@ -112,7 +120,7 @@
       <div class="sponsor-marquee is-static is-manual"><ul class="sponsor-track">
         ${shown.map(s => `<li class="sponsor-item"><span class="sponsor-card" title="${esc(s.name)} · ${esc(s.tier_label)}">
           <img class="sponsor-logo" src="${esc(s.logo_small)}" alt="${esc(s.name)}">
-          <img class="sponsor-sticker" src="${esc(s.sticker)}" alt="${esc(s.tier_label)}" width="34" height="34"></span></li>`).join('')}
+          ${badgeHtml(s)}</span></li>`).join('')}
       </ul></div></div></div>`;
   }
 
@@ -155,6 +163,11 @@
             <legend>Sponsor type</legend>
             <div class="sp-tier-grid" id="spTierGrid"></div>
           </fieldset>
+          <div class="form-group" id="spCustomWrap" hidden>
+            <label for="spCustom">Text shown on the logo</label>
+            <input type="text" id="spCustom" maxlength="30" placeholder="e.g. Media Partner" />
+            <small>Up to 30 characters. Shown in a small gold tag where the other types show their badge.</small>
+          </div>
           <div class="form-group">
             <label for="spLogo">Logo</label>
             <div class="sp-logo-pick">
@@ -189,6 +202,14 @@
       if (f) $('spLogoPreview').innerHTML = `<img src="${URL.createObjectURL(f)}" alt="New logo">`;
     });
     $('spForm').addEventListener('submit', save);
+    $('spTierGrid').addEventListener('change', () => showCustom(true));
+  }
+
+  /** Show the label box only for the custom type. */
+  function showCustom(focus) {
+    const on = document.querySelector('input[name="spTier"]:checked')?.value === 'custom';
+    $('spCustomWrap').hidden = !on;
+    if (on && focus) $('spCustom').focus();
   }
 
   function formMsg(text) {
@@ -213,9 +234,11 @@
     $('spTierGrid').innerHTML = state.tiers.map(t => `
       <label class="sp-tier-opt">
         <input type="radio" name="spTier" value="${esc(t.slug)}" ${t.slug === current ? 'checked' : ''}>
-        <img src="${esc(t.sticker)}" alt="" width="56" height="56">
+        ${tierIcon(t.sticker, 56)}
         <span>${esc(t.label.replace(/ Sponsor$/, ''))}</span>
       </label>`).join('');
+    $('spCustom').value = s?.tier === 'custom' ? (s.custom_label || '') : '';
+    showCustom(false);
     $('sponsorModal').classList.add('active');
     $('modalBackdrop')?.classList.add('active');
     document.body.style.overflow = 'hidden';
@@ -238,12 +261,16 @@
     const file = $('spLogo').files[0];
     if (!name) { formMsg('Enter the sponsor\'s name.'); $('spName').focus(); return; }
     if (!tier) { formMsg('Choose a sponsor type.'); return; }
+    const custom = $('spCustom').value.trim();
+    if (tier === 'custom' && !custom) { formMsg('Enter the text to show on the logo, for example Media Partner.'); $('spCustom').focus(); return; }
+    if (custom.length > CUSTOM_MAX) { formMsg(`Keep the label to ${CUSTOM_MAX} characters.`); $('spCustom').focus(); return; }
     if (!editing && !file) { formMsg('Add the sponsor\'s logo.'); $('spLogo').focus(); return; }
     if (file && file.size > 10 * 1024 * 1024) { formMsg('That logo is over 10 MB. Use a smaller image.'); return; }
     const fd = new FormData();
     if (editing) fd.append('id', editing.id);
     fd.append('name', name);
     fd.append('tier', tier);
+    fd.append('custom_label', tier === 'custom' ? custom : '');
     fd.append('website_url', $('spWebsite').value.trim());
     fd.append('show_until', $('spUntil').value);
     fd.append('is_active', $('spActive').checked ? '1' : '0');

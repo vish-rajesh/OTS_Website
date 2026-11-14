@@ -19,13 +19,18 @@ try { $footerSponsors = sponsorsShown(getDB()); } catch (Throwable $e) { error_l
     <div class="sponsor-marquee" data-sponsor-marquee>
       <ul class="sponsor-track">
         <?php foreach ($footerSponsors as $sp):
-          $tierLabel = sponsorTierLabel($sp['tier']);
+          $tierLabel = sponsorTierLabel($sp['tier'], $sp['custom_label'] ?? '');
+          $sticker   = sponsorStickerUrl($sp['tier']);   // '' for the custom type: show its label instead
           $link = $sp['website_url'] !== ''; ?>
         <li class="sponsor-item">
           <<?= $link ? 'a' : 'span' ?> class="sponsor-card"<?php if ($link): ?> href="<?= e($sp['website_url']) ?>" target="_blank" rel="noopener sponsored"<?php endif; ?>
              title="<?= e($sp['name'] . ' · ' . $tierLabel) ?>">
             <img class="sponsor-logo" src="<?= e(sponsorLogoUrl($sp['logo_url'])) ?>" alt="<?= e($sp['name']) ?>" decoding="async" />
-            <img class="sponsor-sticker" src="<?= e(sponsorStickerUrl($sp['tier'])) ?>" alt="<?= e($tierLabel) ?>" width="42" height="42" />
+            <?php if ($sticker): ?>
+            <img class="sponsor-sticker" src="<?= e($sticker) ?>" alt="<?= e($tierLabel) ?>" width="42" height="42" />
+            <?php else: ?>
+            <span class="sponsor-tag"><?= e($tierLabel) ?></span>
+            <?php endif; ?>
           </<?= $link ? 'a' : 'span' ?>>
         </li>
         <?php endforeach; ?>

@@ -26,7 +26,10 @@ const SPONSOR_TIERS = [
     'silver'         => ['label' => 'Silver Sponsor',         'sticker' => 'silver-sponsor.png'],
     'annual_bronze'  => ['label' => 'Annual Bronze Sponsor',  'sticker' => 'annual-bronze-sponsor.png'],
     'bronze'         => ['label' => 'Bronze Sponsor',         'sticker' => 'bronze-sponsor.png'],
+    // Last: no sticker; the organiser types the label shown on the logo (e.g. "Media Partner").
+    'custom'         => ['label' => 'Custom',                 'sticker' => null],
 ];
+const SPONSOR_CUSTOM_LABEL_MAX = 30;
 
 function sponsorEnsureTable(PDO $db): void {
     static $done = false;
@@ -45,6 +48,8 @@ function sponsorEnsureTable(PDO $db): void {
         created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP
     )");
+    // Label for the "custom" type, shown on the logo instead of a sticker.
+    try { $db->exec("ALTER TABLE sponsors ADD COLUMN custom_label TEXT NOT NULL DEFAULT ''"); } catch (PDOException) { /* already there */ }
     $done = true;
 }
 
@@ -57,11 +62,16 @@ function sponsorTierRank(string $tier): int {
     return $i === false ? 99 : $i;
 }
 
+/** Sticker image for a tier, or '' for the custom type (which shows its text label instead). */
 function sponsorStickerUrl(string $tier): string {
-    return 'assets/sponsor-stickers/' . (SPONSOR_TIERS[$tier]['sticker'] ?? 'gold-sponsor.png');
+    if (!isset(SPONSOR_TIERS[$tier])) return 'assets/sponsor-stickers/gold-sponsor.png';
+    $file = SPONSOR_TIERS[$tier]['sticker'];
+    return $file ? 'assets/sponsor-stickers/' . $file : '';
 }
 
-function sponsorTierLabel(string $tier): string {
+/** "Gold Sponsor", or the custom label for the custom type. */
+function sponsorTierLabel(string $tier, string $customLabel = ''): string {
+    if ($tier === 'custom') return trim($customLabel) !== '' ? trim($customLabel) : 'Sponsor';
     return SPONSOR_TIERS[$tier]['label'] ?? 'Sponsor';
 }
 
