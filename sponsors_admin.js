@@ -29,7 +29,7 @@
     ? `<img src="${esc(sticker)}" alt="" width="${size}" height="${size}">`
     : `<span class="sp-custom-icon" style="width:${size}px;height:${size}px"><i class="bi bi-tag-fill"></i></span>`;
   const badgeHtml = s => s.sticker
-    ? `<img class="sponsor-sticker" src="${esc(s.sticker)}" alt="${esc(s.tier_label)}" width="42" height="42">`
+    ? `<img class="sponsor-sticker" src="${esc(s.sticker)}" alt="${esc(s.tier_label)}" width="56" height="56">`
     : `<span class="sponsor-tag">${esc(s.tier_label)}</span>`;
 
   function msg(text, ok = false) {

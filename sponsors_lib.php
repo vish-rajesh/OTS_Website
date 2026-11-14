@@ -78,7 +78,7 @@ function sponsorTierLabel(string $tier, string $customLabel = ''): string {
 /** Small, fast copy of a Cloudinary logo for the strip; other URLs unchanged. */
 function sponsorLogoUrl(string $url): string {
     if (str_contains($url, 'res.cloudinary.com') && str_contains($url, '/image/upload/')) {
-        return str_replace('/image/upload/', '/image/upload/h_160,c_limit,q_auto,f_auto/', $url);
+        return str_replace('/image/upload/', '/image/upload/h_220,c_limit,q_auto,f_auto/', $url);
     }
     return $url;
 }

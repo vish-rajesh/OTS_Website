@@ -27,7 +27,7 @@ try { $footerSponsors = sponsorsShown(getDB()); } catch (Throwable $e) { error_l
              title="<?= e($sp['name'] . ' · ' . $tierLabel) ?>">
             <img class="sponsor-logo" src="<?= e(sponsorLogoUrl($sp['logo_url'])) ?>" alt="<?= e($sp['name']) ?>" decoding="async" />
             <?php if ($sticker): ?>
-            <img class="sponsor-sticker" src="<?= e($sticker) ?>" alt="<?= e($tierLabel) ?>" width="42" height="42" />
+            <img class="sponsor-sticker" src="<?= e($sticker) ?>" alt="<?= e($tierLabel) ?>" width="56" height="56" />
             <?php else: ?>
             <span class="sponsor-tag"><?= e($tierLabel) ?></span>
             <?php endif; ?>
