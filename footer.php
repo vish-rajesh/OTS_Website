@@ -1,8 +1,42 @@
 <?php
 /**
  * footer.php — Ottawa Tamil Sangam
+ *
+ * Starts with the sponsor strip: it sticks to the bottom of the screen while the
+ * page scrolls (position: sticky) and comes to rest right above the footer.
  */
+require_once __DIR__ . '/sponsors_lib.php';
+$footerSponsors = [];
+try { $footerSponsors = sponsorsShown(getDB()); } catch (Throwable $e) { error_log('Sponsor strip: ' . $e->getMessage()); }
 ?>
+<?php if ($footerSponsors): ?>
+<aside class="sponsor-bar" id="sponsorBar" aria-label="Our sponsors">
+  <div class="sponsor-bar-inner">
+    <p class="sponsor-bar-label">
+      <span class="sponsor-bar-eyebrow">With thanks to</span>
+      <span class="sponsor-bar-title">Our Sponsors</span>
+    </p>
+    <div class="sponsor-marquee" data-sponsor-marquee>
+      <ul class="sponsor-track">
+        <?php foreach ($footerSponsors as $sp):
+          $tierLabel = sponsorTierLabel($sp['tier']);
+          $link = $sp['website_url'] !== ''; ?>
+        <li class="sponsor-item">
+          <<?= $link ? 'a' : 'span' ?> class="sponsor-card"<?php if ($link): ?> href="<?= e($sp['website_url']) ?>" target="_blank" rel="noopener sponsored"<?php endif; ?>
+             title="<?= e($sp['name'] . ' · ' . $tierLabel) ?>">
+            <img class="sponsor-logo" src="<?= e(sponsorLogoUrl($sp['logo_url'])) ?>" alt="<?= e($sp['name']) ?>" decoding="async" />
+            <img class="sponsor-sticker" src="<?= e(sponsorStickerUrl($sp['tier'])) ?>" alt="<?= e($tierLabel) ?>" width="42" height="42" />
+          </<?= $link ? 'a' : 'span' ?>>
+        </li>
+        <?php endforeach; ?>
+      </ul>
+    </div>
+    <button type="button" class="sponsor-bar-toggle" id="sponsorBarToggle" aria-expanded="true" aria-controls="sponsorBar"
+            aria-label="Hide sponsors" title="Hide sponsors"><i class="bi bi-x-lg"></i></button>
+  </div>
+</aside>
+<script src="<?= asset('sponsor_strip.js') ?>" defer></script>
+<?php endif; ?>
 <footer class="site-footer">
   <div class="footer-ornament-band" aria-hidden="true"></div>
   <div class="container footer-inner">

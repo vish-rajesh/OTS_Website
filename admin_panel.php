@@ -16,6 +16,7 @@ $user = requireRole('admin');
   <link rel="stylesheet" href="<?= asset('admin_styles.css') ?>" />
   <script src="<?= asset('agenda_admin.js') ?>"></script>
   <script src="<?= asset('panel_mobile.js') ?>"></script>
+  <script src="<?= asset('sponsors_admin.js') ?>"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap"
@@ -46,6 +47,7 @@ $user = requireRole('admin');
         <p class="sidebar-group-label">Website</p>
         <a href="#" class="sidebar-link" data-tab="slideshow"><i class="bi bi-house-door"></i> Home Page</a>
         <a href="#" class="sidebar-link" data-tab="events"><i class="bi bi-calendar-event"></i> Events</a>
+        <a href="#" class="sidebar-link" data-tab="sponsors"><i class="bi bi-award"></i> Sponsors</a>
         <a href="#" class="sidebar-link" data-tab="posts"><i class="bi bi-megaphone"></i> Posts</a>
         <a href="#" class="sidebar-link" data-tab="vision"><i class="bi bi-stars"></i> Vision Page</a>
         <a href="#" class="sidebar-link" data-tab="committee"><i class="bi bi-people-fill"></i> Committee Page</a>
@@ -157,6 +159,11 @@ $user = requireRole('admin');
             <p class="loading-text">Loading…</p>
           </div>
         </div>
+      </section>
+
+      <!-- ── Sponsors (sponsors_admin.js) ───────────────────────────────────── -->
+      <section class="tab-panel" id="tab-sponsors">
+        <div data-sponsors-admin></div>
       </section>
 
       <!-- ── Posts ─────────────────────────────────────────────────────────── -->

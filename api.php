@@ -10,6 +10,7 @@ require_once __DIR__ . '/mail.php';
 require_once __DIR__ . '/zeffy.php';
 require_once __DIR__ . '/auto_accounts.php';
 require_once __DIR__ . '/agenda_lib.php';
+require_once __DIR__ . '/sponsors_lib.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1153,6 +1154,107 @@ HTML);
             echo json_encode(['success' => true]);
             break;
 
+        // ── SPONSORS (strip along the bottom of every page) ────────────────
+        // See sponsors_lib.php. Organisers: SPONSOR_MANAGE_ROLES.
+        case 'get_sponsors_admin':
+            requireRole(SPONSOR_MANAGE_ROLES);
+            $db = getDB();
+            $today = sponsorToday();
+            $tiers = [];
+            foreach (SPONSOR_TIERS as $slug => $t) $tiers[] = ['slug' => $slug, 'label' => $t['label'], 'sticker' => sponsorStickerUrl($slug)];
+            $rows = array_map(function ($r) use ($today) {
+                $r['sticker']    = sponsorStickerUrl($r['tier']);
+                $r['tier_label'] = sponsorTierLabel($r['tier']);
+                $r['logo_small'] = sponsorLogoUrl($r['logo_url']);
+                $r['ended']      = !empty($r['show_until']) && $r['show_until'] < $today;
+                return $r;
+            }, sponsorsAll($db));
+            echo json_encode(['success' => true, 'sponsors' => $rows, 'tiers' => $tiers, 'today' => $today]);
+            break;
+
+        case 'save_sponsor':
+            // New sponsor (logo required) or changes to one (id); multipart form.
+            requireMethod('POST');
+            $user = requireRole(SPONSOR_MANAGE_ROLES);
+            $db   = getDB();
+            sponsorEnsureTable($db);
+            $id    = (int)($_POST['id'] ?? 0);
+            $name  = trim((string)($_POST['name'] ?? ''));
+            $tier  = (string)($_POST['tier'] ?? '');
+            $site  = trim((string)($_POST['website_url'] ?? ''));
+            $until = trim((string)($_POST['show_until'] ?? ''));
+            $active = !empty($_POST['is_active']) && $_POST['is_active'] !== '0' ? 1 : 0;
+            if ($name === '' || mb_strlen($name) > 120) { echo json_encode(['success' => false, 'error' => 'Enter the sponsor\'s name (up to 120 characters).']); break; }
+            if (!isset(SPONSOR_TIERS[$tier])) { echo json_encode(['success' => false, 'error' => 'Choose a sponsor type.']); break; }
+            $cleanSite = sponsorCleanWebsite($site);
+            if ($site !== '' && $cleanSite === '') { echo json_encode(['success' => false, 'error' => 'The website doesn\'t look like a web address. Use something like example.com, or leave it blank.']); break; }
+            if ($until !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $until)) { echo json_encode(['success' => false, 'error' => 'Pick a valid "show until" date, or leave it blank.']); break; }
+            $old = null;
+            if ($id) {
+                $st = $db->prepare("SELECT * FROM sponsors WHERE id=?"); $st->execute([$id]); $old = $st->fetch();
+                if (!$old) { echo json_encode(['success' => false, 'error' => 'That sponsor no longer exists. Refresh and try again.']); break; }
+            }
+            $hasFile = !empty($_FILES['logo']) && ($_FILES['logo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+            if (!$old && !$hasFile) { echo json_encode(['success' => false, 'error' => 'Add the sponsor\'s logo.']); break; }
+            $logo = $old['logo_url'] ?? ''; $pid = $old['public_id'] ?? '';
+            if ($hasFile) {
+                $up = uploadToCloudinaryOrLocal($_FILES['logo'], '0', 'sponsors');
+                if (!$up['success']) { echo json_encode($up); break; }
+                if ($old && $old['public_id'] !== '') _deleteFromCloudinary($old['public_id']);
+                $logo = $up['url']; $pid = $up['public_id'];
+            }
+            if ($old) {
+                // Moving to another tier puts it at the end of that tier.
+                $order = (int)$old['display_order'];
+                if ($old['tier'] !== $tier) { $o = $db->prepare("SELECT COALESCE(MAX(display_order),0)+1 FROM sponsors WHERE tier=?"); $o->execute([$tier]); $order = (int)$o->fetchColumn(); }
+                $db->prepare("UPDATE sponsors SET name=?, tier=?, logo_url=?, public_id=?, website_url=?, show_until=?, is_active=?, display_order=?, updated_at=CURRENT_TIMESTAMP WHERE id=?")
+                   ->execute([$name, $tier, $logo, $pid, $cleanSite, $until ?: null, $active, $order, $id]);
+            } else {
+                $o = $db->prepare("SELECT COALESCE(MAX(display_order),0)+1 FROM sponsors WHERE tier=?"); $o->execute([$tier]);
+                $db->prepare("INSERT INTO sponsors (name, tier, logo_url, public_id, website_url, show_until, is_active, display_order, created_by) VALUES (?,?,?,?,?,?,?,?,?)")
+                   ->execute([$name, $tier, $logo, $pid, $cleanSite, $until ?: null, $active, (int)$o->fetchColumn(), $user['id']]);
+                $id = (int)$db->lastInsertId();
+            }
+            echo json_encode(['success' => true, 'id' => $id]);
+            break;
+
+        case 'toggle_sponsor':
+            requireMethod('POST');
+            requireRole(SPONSOR_MANAGE_ROLES);
+            $db = getDB(); sponsorEnsureTable($db);
+            $st = $db->prepare("UPDATE sponsors SET is_active=?, updated_at=CURRENT_TIMESTAMP WHERE id=?");
+            $st->execute([!empty($input['is_active']) ? 1 : 0, (int)($input['id'] ?? 0)]);
+            echo json_encode(['success' => $st->rowCount() > 0, 'error' => $st->rowCount() ? null : 'That sponsor no longer exists.']);
+            break;
+
+        case 'move_sponsor':
+            // Up / down within its tier.
+            requireMethod('POST');
+            requireRole(SPONSOR_MANAGE_ROLES);
+            $db = getDB(); sponsorEnsureTable($db);
+            $st = $db->prepare("SELECT * FROM sponsors WHERE id=?"); $st->execute([(int)($input['id'] ?? 0)]); $sp = $st->fetch();
+            if (!$sp) { echo json_encode(['success' => false, 'error' => 'That sponsor no longer exists.']); break; }
+            $same = array_values(array_filter(sponsorsAll($db), fn($r) => $r['tier'] === $sp['tier']));
+            $ids = array_map(fn($r) => (int)$r['id'], $same);
+            $pos = array_search((int)$sp['id'], $ids, true);
+            $to  = $pos + ((int)($input['direction'] ?? 0) < 0 ? -1 : 1);
+            if ($to >= 0 && $to < count($ids)) [$ids[$pos], $ids[$to]] = [$ids[$to], $ids[$pos]];
+            $upd = $db->prepare("UPDATE sponsors SET display_order=? WHERE id=?");
+            foreach ($ids as $i => $sid) $upd->execute([$i + 1, $sid]);
+            echo json_encode(['success' => true]);
+            break;
+
+        case 'delete_sponsor':
+            requireMethod('POST');
+            requireRole(SPONSOR_MANAGE_ROLES);
+            $db = getDB(); sponsorEnsureTable($db);
+            $st = $db->prepare("SELECT * FROM sponsors WHERE id=?"); $st->execute([(int)($input['id'] ?? 0)]); $sp = $st->fetch();
+            if (!$sp) { echo json_encode(['success' => false, 'error' => 'That sponsor no longer exists.']); break; }
+            $db->prepare("DELETE FROM sponsors WHERE id=?")->execute([$sp['id']]);
+            if ($sp['public_id'] !== '') _deleteFromCloudinary($sp['public_id']);
+            echo json_encode(['success' => true]);
+            break;
+
         // ── EVENT AGENDA (images + QR code) ─────────────────────────────────
         // Organisers manage agenda images per event; the public sees them at
         // agenda.php?e=<id>, reached by a QR code. See agenda_lib.php.
@@ -2039,7 +2141,8 @@ function handleImageUpload(array $file, string $subdir = 'posts'): array {
 /**
  * Upload photo to Cloudinary (if configured) or local storage.
  */
-function uploadToCloudinaryOrLocal(array $file, string $eventId): array {
+function uploadToCloudinaryOrLocal(array $file, string $eventId, ?string $folder = null): array {
+    // $folder: storage folder instead of the event's (e.g. 'sponsors')
     // Validate file type and size
     $allowed = ['image/jpeg', 'image/png', 'image/webp'];
     $exts    = ['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
@@ -2061,9 +2164,9 @@ function uploadToCloudinaryOrLocal(array $file, string $eventId): array {
 
     if ($cloudName && $apiKey && $apiSecret) {
         // Upload to Cloudinary
-        $folder    = CLOUDINARY_FOLDER . '/event_' . $eventId;
+        $cldFolder = CLOUDINARY_FOLDER . '/' . ($folder ?? 'event_' . $eventId);
         $timestamp = time();
-        $sigStr    = "folder={$folder}&timestamp={$timestamp}" . $apiSecret;
+        $sigStr    = "folder={$cldFolder}&timestamp={$timestamp}" . $apiSecret;
         $signature = sha1($sigStr);
 
         $ch = curl_init("https://api.cloudinary.com/v1_1/{$cloudName}/image/upload");
@@ -2071,7 +2174,7 @@ function uploadToCloudinaryOrLocal(array $file, string $eventId): array {
             'file'      => new CURLFile($file['tmp_name'], $mime, $file['name']),
             'api_key'   => $apiKey,
             'timestamp' => $timestamp,
-            'folder'    => $folder,
+            'folder'    => $cldFolder,
             'signature' => $signature,
         ];
         curl_setopt_array($ch, [
@@ -2106,7 +2209,8 @@ function uploadToCloudinaryOrLocal(array $file, string $eventId): array {
 
     // Local file storage
     $ext    = $exts[$mime] ?? 'jpg';
-    $dir    = UPLOADS_PATH . 'events/' . $eventId . '/';
+    $sub    = $folder ?? ('events/' . $eventId);
+    $dir    = UPLOADS_PATH . $sub . '/';
     if (!is_dir($dir)) mkdir($dir, 0755, true);
     $filename = uniqid('photo_', true) . '.' . $ext;
     $dest     = $dir . $filename;
@@ -2117,7 +2221,7 @@ function uploadToCloudinaryOrLocal(array $file, string $eventId): array {
 
     return [
         'success'   => true,
-        'url'       => UPLOADS_URL . 'events/' . $eventId . '/' . $filename,
+        'url'       => UPLOADS_URL . $sub . '/' . $filename,
         'public_id' => '',
     ];
 }

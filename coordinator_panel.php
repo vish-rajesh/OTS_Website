@@ -11,6 +11,7 @@ $canContent   = userHasRole($user, ['admin','coordinator','social_media']);
 $canMembers   = userHasRole($user, ['admin','membership_coordinator']);
 $canForms     = userHasRole($user, ['admin','coordinator','cultural_coordinator']);
 $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator','sports_coordinator']);
+$canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultural_coordinator','sports_coordinator']); // = SPONSOR_MANAGE_ROLES
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -25,6 +26,7 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
   <link rel="stylesheet" href="<?= asset('admin_styles.css') ?>"/>
   <script src="<?= asset('agenda_admin.js') ?>"></script>
   <script src="<?= asset('panel_mobile.js') ?>"></script>
+  <?php if ($canSponsors): ?><script src="<?= asset('sponsors_admin.js') ?>"></script><?php endif; ?>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap" rel="stylesheet"/>
   <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet"/>
@@ -58,6 +60,9 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
       <?php endif; ?>
       <?php if ($canSlideshow): ?>
       <a href="#" class="sidebar-link" data-tab="slideshow"><i class="bi bi-images"></i> Slideshow / Gallery</a>
+      <?php endif; ?>
+      <?php if ($canSponsors): ?>
+      <a href="#" class="sidebar-link" data-tab="sponsors"><i class="bi bi-award"></i> Sponsors</a>
       <?php endif; ?>
       <?php if ($canContent): ?>
       <a href="#" class="sidebar-link" data-tab="sitecontent"><i class="bi bi-file-text"></i> Site Content</a>
@@ -137,6 +142,12 @@ $canViewForms = userHasRole($user, ['admin','coordinator','cultural_coordinator'
     </section>
 
     <!-- ── Slideshow ─────────────────────────────────────────────────────────── -->
+    <?php if ($canSponsors): ?>
+    <section class="tab-panel" id="tab-sponsors">
+      <div data-sponsors-admin></div>
+    </section>
+    <?php endif; ?>
+
     <section class="tab-panel" id="tab-slideshow">
       <div class="panel-card">
         <div class="panel-card-header">

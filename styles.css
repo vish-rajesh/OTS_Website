@@ -3918,3 +3918,149 @@ textarea.pf-field { min-height: 90px; }
    them renders in Baloo Thambi 2 like the rest of the site. */
 button, input, select, textarea, optgroup { font-family: inherit; }
 .ql-container, .ql-editor { font-family: inherit !important; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Sponsor strip (footer.php + sponsor_strip.js)
+   Sticks to the bottom of the screen while scrolling (position: sticky) and
+   comes to rest right above the footer. Frosted: page colour at ~66% + blur.
+═══════════════════════════════════════════════════════════════════════════ */
+.sponsor-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 900;                                   /* above the page, below the header (1000) and pop-ups */
+  background: rgba(249, 243, 228, 0.66);          /* --bg at 66% */
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+  box-shadow: 0 -10px 30px rgba(107, 15, 26, 0.10);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* The footer's 80px top margin moves above the strip, so the strip rests right on the footer. */
+.sponsor-bar { margin-top: 80px; }
+.sponsor-bar ~ .site-footer { margin-top: 0; }
+.sponsor-bar::before {                            /* thin gold rule along the top edge */
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(212, 167, 58, 0) 0%, var(--gold) 20%, var(--accent-orange) 50%, var(--gold) 80%, rgba(212, 167, 58, 0) 100%);
+  opacity: .75;
+}
+.sponsor-bar-inner {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 10px max(24px, env(safe-area-inset-right, 0px)) 10px max(24px, env(safe-area-inset-left, 0px));
+}
+.sponsor-bar-label {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding-right: 22px;
+  border-right: 1px solid rgba(107, 15, 26, 0.15);
+  line-height: 1.05;
+}
+.sponsor-bar-eyebrow {
+  font-family: "Inter", "Baloo Thambi 2", sans-serif;
+  font-size: .64rem;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #8f6a14;
+}
+.sponsor-bar-title {
+  font-family: "Cormorant Garamond", "Baloo Thambi 2", Georgia, serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--maroon);
+  white-space: nowrap;
+}
+
+.sponsor-marquee { flex: 1; min-width: 0; overflow: hidden; }
+.sponsor-marquee.is-scrolling {                  /* logos fade in and out at the edges */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
+}
+.sponsor-marquee.is-manual { overflow-x: auto; scrollbar-width: none; }
+.sponsor-marquee.is-manual::-webkit-scrollbar { display: none; }
+
+.sponsor-track {
+  display: flex;
+  width: max-content;
+  margin: 0;
+  padding: 16px 0 6px;                            /* room above for the stickers */
+  list-style: none;
+}
+.sponsor-marquee.is-static .sponsor-track { margin: 0 auto; }
+.sponsor-marquee.is-static .sponsor-item:last-child { margin-right: 0; }   /* truly centred */
+.sponsor-marquee.is-scrolling .sponsor-track { animation: sponsor-slide var(--sponsor-duration, 40s) linear infinite; }
+.sponsor-marquee.is-scrolling:hover .sponsor-track,
+.sponsor-marquee.is-scrolling:focus-within .sponsor-track { animation-play-state: paused; }
+@keyframes sponsor-slide { to { transform: translateX(-50%); } }
+
+.sponsor-item { flex: 0 0 auto; margin-right: 24px; }   /* spacing as margin, so two sets are exactly twice one */
+.sponsor-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 150px;
+  height: 58px;
+  padding: 8px 16px;
+  background: #fff;
+  border: 1px solid rgba(107, 15, 26, 0.10);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(107, 15, 26, 0.08);
+  text-decoration: none;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+a.sponsor-card:hover { border-color: rgba(212, 167, 58, 0.85); box-shadow: 0 4px 16px rgba(107, 15, 26, 0.15); }
+a.sponsor-card:focus-visible { outline: 2px solid var(--maroon); outline-offset: 3px; }
+.sponsor-logo { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.sponsor-sticker {
+  position: absolute;
+  top: -15px;
+  right: -14px;
+  width: 42px;
+  height: 42px;
+  filter: drop-shadow(0 2px 3px rgba(60, 20, 10, 0.28));
+}
+
+.sponsor-bar-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(107, 15, 26, 0.18);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--maroon);
+  font-size: .85rem;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease;
+}
+.sponsor-bar-toggle:hover { background: #fff; border-color: rgba(107, 15, 26, 0.35); }
+.sponsor-bar-toggle:focus-visible { outline: 2px solid var(--maroon); outline-offset: 2px; }
+
+/* Tucked away: a slim bar with the label and a button to bring it back */
+.sponsor-bar.is-collapsed .sponsor-marquee { display: none; }
+.sponsor-bar.is-collapsed .sponsor-bar-inner { justify-content: space-between; padding-top: 6px; padding-bottom: 6px; }
+.sponsor-bar.is-collapsed .sponsor-bar-label { flex-direction: row; align-items: baseline; gap: 8px; border-right: 0; padding-right: 0; }
+.sponsor-bar.is-collapsed .sponsor-bar-title { font-size: 1.05rem; }
+
+@media (max-width: 640px) {
+  .sponsor-bar-inner { gap: 10px; padding: 6px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px)); }
+  .sponsor-bar-label { display: none; }                 /* save height; the logos speak for themselves */
+  .sponsor-bar.is-collapsed .sponsor-bar-label { display: flex; }
+  .sponsor-track { padding: 13px 0 4px; }
+  .sponsor-item { margin-right: 20px; }
+  .sponsor-card { width: 112px; height: 48px; padding: 6px 10px; border-radius: 10px; }
+  .sponsor-sticker { width: 32px; height: 32px; top: -12px; right: -11px; }
+  .sponsor-bar-toggle { width: 30px; height: 30px; }
+}
