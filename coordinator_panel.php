@@ -125,6 +125,16 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
       <div class="panel-card">
         <h3>Edit Event Details</h3>
         <p class="section-hint">You can update event descriptions and images. Contact an admin to change dates, prices, or locations.</p>
+        <div class="filter-bar" style="margin-bottom:14px">
+          <input type="search" id="eventSearch" placeholder="Search title or location…" aria-label="Search events" style="width:250px" />
+          <select id="eventSort" aria-label="Sort events">
+            <option value="date_desc">Date: newest first</option>
+            <option value="date_asc">Date: oldest first</option>
+            <option value="upcoming">Upcoming first (soonest at the top)</option>
+            <option value="title">Title A–Z</option>
+            <option value="added">Recently added</option>
+          </select>
+        </div>
         <div id="eventsTable"><p class="loading-text">Loading…</p></div>
       </div>
     </section>
@@ -669,10 +679,34 @@ async function loadEvents() {
     const d = await api('get_events&all=1');
     allEventsData = d.events || [];
   }
+  renderEventsTable();
+}
+
+// Sort events. An event with no date yet counts as later than every dated one.
+function sortEvents(list, mode) {
+  const byTitle = (a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' });
+  const day = ev => ev.event_date || '9999-12-31';
+  const byDate = dir => (a, b) => (day(a) < day(b) ? -dir : day(a) > day(b) ? dir : 0) || byTitle(a, b);
+  if (mode === 'date_asc') return list.sort(byDate(1));
+  if (mode === 'title') return list.sort(byTitle);
+  if (mode === 'added') return list.sort((a, b) => b.id - a.id);
+  if (mode === 'upcoming') {   // coming up soonest first, then past events newest first
+    const next = list.filter(e => +e.is_upcoming).sort(byDate(1));
+    return next.concat(list.filter(e => !+e.is_upcoming).sort(byDate(-1)));
+  }
+  return list.sort(byDate(-1));   // date_desc
+}
+
+function renderEventsTable() {
   const el = document.getElementById('eventsTable');
   if (!allEventsData.length) { el.innerHTML = '<p class="empty-state">No events found.</p>'; return; }
+  const q = (document.getElementById('eventSearch')?.value || '').trim().toLowerCase();
+  const events = sortEvents(allEventsData.filter(ev =>
+    !q || [ev.title, ev.title_tamil, ev.location].join(' ').toLowerCase().includes(q)
+  ), document.getElementById('eventSort')?.value || 'date_desc');
+  if (!events.length) { el.innerHTML = '<p class="empty-state">No events match.</p>'; return; }
   el.innerHTML = `<table class="data-table"><thead><tr><th>Event</th><th>Date</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody>${allEventsData.map(ev => `<tr>
+    <tbody>${events.map(ev => `<tr>
       <td><strong>${esc(ev.title)}</strong>${ev.title_tamil?'<br><small>'+esc(ev.title_tamil)+'</small>':''}</td>
       <td>${ev.event_date||'TBD'}</td>
       <td><span class="badge badge-${ev.is_upcoming?'upcoming':'past'}">${ev.is_upcoming?'Upcoming':'Past'}</span></td>
@@ -683,8 +717,17 @@ async function loadEvents() {
         ${!ev.is_upcoming ? `<button class="btn-sm btn-outline" onclick="openPhotoModal(${ev.id})"><i class="bi bi-images"></i> Photos</button>` : ''}
         ${canViewForms && ev.is_upcoming ? `<button class="btn-sm btn-outline" onclick="openEventForms(${ev.id},'${esc(ev.title).replace(/'/g,"\\'")}' )" title="Volunteer/Performer Forms"><i class="bi bi-person-lines-fill"></i> Forms</button>` : ''}
       </td>
-    </tr>`).join('')}</tbody></table>`;
+    </tr>`).join('')}</tbody></table><p class="table-footer">${events.length === allEventsData.length ? events.length + ' event' + (events.length !== 1 ? 's' : '') : events.length + ' of ' + allEventsData.length + ' events'}</p>`;
 }
+(() => {
+  const sort = document.getElementById('eventSort');
+  if (sort) {
+    try { sort.value = localStorage.getItem('ots_event_sort') || 'date_desc'; } catch (e) {}
+    if (!sort.value) sort.value = 'date_desc';
+    sort.addEventListener('change', () => { try { localStorage.setItem('ots_event_sort', sort.value); } catch (e) {} renderEventsTable(); });
+  }
+  document.getElementById('eventSearch')?.addEventListener('input', renderEventsTable);
+})();
 
 function editEvent(id) {
   const ev = allEventsData.find(e => e.id == id);
@@ -1125,10 +1168,12 @@ function openEditMa(id) {
 }
 
 async function setMaStatus(id, status) {
-  const label = status === 'inactive' ? 'deactivate' : 'reactivate';
-  if (!confirm(`Are you sure you want to ${label} this account? No data will be deleted.`)) return;
+  if (!confirm(status === 'inactive'
+    ? 'Deactivate this account? They won\'t be able to sign in. No data is deleted, and you can reactivate it at any time.'
+    : 'Reactivate this account? They\'ll be able to sign in again.')) return;
   const d = await api('set_account_status', { id, status });
   if (d.success) { allMemberAccounts = []; loadMemberAccounts(); }
+  else alert(d.error || 'That didn\'t work. Please try again.');
 }
 
 document.getElementById('newMemberAccountBtn')?.addEventListener('click', openNewMa);

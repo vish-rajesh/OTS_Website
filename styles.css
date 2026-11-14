@@ -494,10 +494,10 @@ p {
 
 .slide .overlay h1 {
   color: var(--white);
-  font-family: "Kaushan Script", "Cormorant Garamond", "Baloo Thambi 2", Georgia, cursive, serif;
-  font-weight: 400;
-  font-size: clamp(1.9rem, 4.6vw, 3.25rem);
-  letter-spacing: 0.01em;
+  font-family: "Cormorant Garamond", "Baloo Thambi 2", Georgia, serif;   /* same as the "Welcome" heading */
+  font-weight: 700;
+  font-size: clamp(2.1rem, 5vw, 3.6rem);
+  letter-spacing: -0.01em;
   margin-bottom: 1rem;
   text-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
   line-height: 1.3;
@@ -1809,7 +1809,7 @@ main > .registration-cta {
   }
 
   .slide .overlay h1 {
-    font-size: 2.25rem;
+    font-size: 2.4rem;
   }
 
   .hero-controls {
@@ -4029,27 +4029,29 @@ a.sponsor-card:focus-visible { outline: 2px solid var(--maroon); outline-offset:
   filter: drop-shadow(0 2px 3px rgba(60, 20, 10, 0.28));
 }
 
-/* Custom type: the organiser's own label, as a small gold tag on the tile's top edge */
-.sponsor-tag {
+/* Custom type: the organiser's own label, as a ribbon across the tile's top edge */
+.sponsor-tag {                                   /* a maroon ribbon with gold trim, like the site header */
+  --notch: 8px;
   position: absolute;
   top: -12px;
   left: 50%;
   transform: translateX(-50%);
-  max-width: calc(100% + 10px);
-  padding: 4px 12px;
+  box-sizing: border-box;
+  max-width: calc(100% + 20px);                  /* the ribbon ends reach just past the tile */
+  height: 25px;
+  padding: 0 calc(var(--notch) + 9px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  background: linear-gradient(180deg, #f3d98a 0%, var(--gold) 100%);
-  border: 1px solid rgba(143, 106, 20, 0.45);
-  border-radius: 999px;
-  box-shadow: 0 2px 4px rgba(60, 20, 10, 0.18);
-  color: var(--maroon);
-  font-family: "Inter", "Baloo Thambi 2", sans-serif;
-  font-size: .72rem;
+  background: linear-gradient(180deg, var(--maroon-light) 0%, var(--maroon) 100%);
+  border-block: 1.5px solid var(--gold);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--notch)) 50%, 100% 100%, 0 100%, var(--notch) 50%);
+  color: #f7e2a6;
+  font-family: "Cinzel", "Baloo Thambi 2", Georgia, serif;   /* the engraved capitals of the medals */
+  font-size: .7rem;
   font-weight: 700;
-  letter-spacing: .06em;
-  line-height: 1.3;
+  letter-spacing: .05em;
+  line-height: 22px;
   text-transform: uppercase;
 }
 
@@ -4086,6 +4088,7 @@ a.sponsor-card:focus-visible { outline: 2px solid var(--maroon); outline-offset:
   .sponsor-item { margin-right: 26px; }
   .sponsor-card { width: 144px; height: 60px; padding: 8px 14px; border-radius: 12px; }
   .sponsor-sticker { width: 42px; height: 42px; top: -16px; right: -14px; }
-  .sponsor-tag { top: -10px; padding: 3px 9px; font-size: .62rem; }
+  .sponsor-tag { --notch: 6px; top: -10px; height: 21px; max-width: calc(100% + 16px); padding: 0 calc(var(--notch) + 6px);
+                 font-size: .58rem; letter-spacing: .03em; line-height: 18px; }
   .sponsor-bar-toggle { width: 32px; height: 32px; }
 }

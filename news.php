@@ -101,7 +101,7 @@
         <div class="post-card-header">
           <div>
             <h2 class="post-card-title">${esc(post.title)}</h2>
-            <div class="post-card-meta">${date}${post.author_name ? ' · ' + esc(post.author_name) : ''}</div>
+            <div class="post-card-meta">${date}${post.author_name ? ' · ' + esc(post.author_name) + (post.author_title ? ', ' + esc(post.author_title) : '') : ''}</div>
           </div>
           <span class="post-type-badge">${esc(typeLabel)}</span>
         </div>

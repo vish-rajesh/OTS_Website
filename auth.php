@@ -24,8 +24,9 @@ function getCurrentUser(): ?array {
     try {
         $db = getDB();
         $stmt = $db->prepare(
-            "SELECT id, email, first_name, last_name, role, extra_roles, membership_number, membership_expiry, membership_status, phone, email_verified
-             FROM users WHERE id = ? LIMIT 1"
+            "SELECT id, email, first_name, last_name, role, extra_roles, membership_number, membership_expiry, membership_status, phone, email_verified,
+                    committee_title
+             FROM users WHERE id = ? AND account_status <> 'inactive' LIMIT 1"   // deactivated: signed out
         );
         $stmt->execute([$_SESSION['user_id']]);
         return $stmt->fetch() ?: null;
@@ -155,6 +156,57 @@ function roleLabels(array $user): string {
     return implode(' / ', array_map('roleLabel', getUserRoles($user)));
 }
 
+/** Executive committee titles always offered in User Management, with any others listed on the Committee page. */
+const COMMITTEE_TITLES = ['President', 'Vice President', 'Secretary', 'Treasurer'];
+
+/** Titles for the "Committee title" choice: the Committee page's roles in page order, then any standard ones it lacks. */
+function committeeTitleOptions(PDO $db): array {
+    $page = $db->query("SELECT role_english FROM committee_members WHERE trim(role_english) <> ''
+                        ORDER BY display_order, id")->fetchAll(PDO::FETCH_COLUMN);
+    $seen = [];
+    foreach (array_merge($page, COMMITTEE_TITLES) as $t) {
+        $t = trim($t);
+        if ($t !== '' && !isset($seen[strtolower($t)])) $seen[strtolower($t)] = $t;
+    }
+    return array_values($seen);
+}
+
+/**
+ * What a person is called next to their name on announcements: their committee title
+ * ("Secretary") or else their coordinator job. Never Admin or Member: those are access levels.
+ */
+function publicTitle(array $u): string {
+    $title = trim($u['committee_title'] ?? '');
+    if ($title !== '') return $title;
+    $jobs = [
+        'cultural_coordinator'   => 'Cultural Coordinator',
+        'sports_coordinator'     => 'Sports Coordinator',
+        'membership_coordinator' => 'Membership Coordinator',
+        'social_media'           => 'Social Media Coordinator',
+        'coordinator'            => 'Coordinator',
+    ];
+    $roles = getUserRoles($u);
+    foreach ($jobs as $role => $name) if (in_array($role, $roles, true)) return $name;
+    return '';
+}
+
+/**
+ * Posts selected with the author's role, extra_roles and committee_title (as author_role,
+ * author_extra_roles, author_committee_title): adds author_title and drops those three,
+ * so the public posts feed never shows anyone's access level.
+ */
+function withAuthorTitles(array $posts): array {
+    foreach ($posts as &$p) {
+        $p['author_title'] = isset($p['author_role']) ? publicTitle([
+            'role'            => $p['author_role'],
+            'extra_roles'     => $p['author_extra_roles'] ?? '[]',
+            'committee_title' => $p['author_committee_title'] ?? '',
+        ]) : '';
+        unset($p['author_role'], $p['author_extra_roles'], $p['author_committee_title']);
+    }
+    return $posts;
+}
+
 // ─── Auth Actions ───────────────────────────────────────────────────────────
 
 function authLogin(string $email, string $password): array {
@@ -189,6 +241,11 @@ function authLogin(string $email, string $password): array {
            ->execute([$attempts, $user['id']]);
         $remaining = MAX_LOGIN_ATTEMPTS - $attempts;
         return ['success' => false, 'error' => "Invalid email or password. {$remaining} attempt(s) remaining."];
+    }
+
+    // Deactivated by an organiser: their records are kept, but the account can't be used.
+    if (($user['account_status'] ?? 'active') === 'inactive') {
+        return ['success' => false, 'error' => 'This account has been deactivated. If you think this is a mistake, please email admin@ottawatamilsangam.com.'];
     }
 
     // Check email verification requirement

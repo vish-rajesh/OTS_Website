@@ -13,11 +13,12 @@ $featuredEvents = $db->query(
 $totalEvents = (int)$db->query("SELECT COUNT(*) FROM events WHERE is_published=1")->fetchColumn();
 
 // Load recent published posts
-$recentPosts = $db->query(
-    "SELECT p.*, u.first_name||' '||u.last_name AS author_name
+$recentPosts = withAuthorTitles($db->query(
+    "SELECT p.*, u.first_name||' '||u.last_name AS author_name,
+            u.role AS author_role, u.extra_roles AS author_extra_roles, u.committee_title AS author_committee_title
      FROM posts p LEFT JOIN users u ON p.created_by=u.id
      WHERE p.is_published=1 ORDER BY p.created_at DESC LIMIT 3"
-)->fetchAll();
+)->fetchAll());
 
 // Dynamic site content
 $welcomeTamil   = getSiteContent('home_welcome_tamil');
@@ -77,7 +78,7 @@ include_once "header.php";
             <p class="post-meta">
               <i class="bi bi-clock"></i>
               <?= date('M j, Y', strtotime($post['created_at'])) ?>
-              <?php if ($post['author_name']): ?> · <?= e($post['author_name']) ?><?php endif; ?>
+              <?php if ($post['author_name']): ?> · <?= e($post['author_name']) ?><?php if ($post['author_title']): ?>, <?= e($post['author_title']) ?><?php endif; ?><?php endif; ?>
             </p>
           </div>
         </article>

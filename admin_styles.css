@@ -368,6 +368,13 @@ body.panel-body {
 .status-cancelled { background: #fee2e2; color: #b91c1c; }
 .status-pending   { background: #fef3c7; color: #92400e; }
 .status-draft     { background: #f3f4f6; color: #6b7280; }
+.status-inactive  { background: #fee2e2; color: #991b1b; }
+.data-table tr.row-inactive td:not(.action-btns) { opacity: .6; }   /* deactivated account */
+
+/* Committee title (User Management): just a name shown on their announcements */
+.committee-chip { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 1px 8px;
+  border: 1px solid rgba(212, 167, 58, .5); border-radius: 99px; background: rgba(212, 167, 58, .14);
+  color: #7a5a10; font-size: .72rem; font-weight: 600; white-space: nowrap; }
 
 /* ── Buttons ─────────────────────────────────────────────────────────────── */
 .btn-primary {
@@ -1449,7 +1456,7 @@ div:has(> table.data-table) { overflow-x: auto; -webkit-overflow-scrolling: touc
 .sp-actions button:disabled { opacity: .35; cursor: default; }
 .sp-preview { overflow: hidden; border-radius: 12px; border: 1px dashed var(--border);
   background: linear-gradient(135deg, #f3e4c4 0%, #e7cfa4 45%, #f4e9d2 100%); }
-.sp-preview .sponsor-bar { position: relative; bottom: auto; z-index: 0; }
+.sp-preview .sponsor-bar { position: relative; bottom: auto; z-index: 0; margin-top: 0; }
 .sp-preview .sponsor-marquee { overflow-x: auto; }
 .sp-preview-empty { margin: 0; padding: 18px; text-align: center; font-size: .88rem; color: var(--text-muted); }
 .sp-tier-pick { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
@@ -1480,9 +1487,9 @@ div:has(> table.data-table) { overflow-x: auto; -webkit-overflow-scrolling: touc
   color: var(--accent); font-size: 45%; box-shadow: 0 2px 4px rgba(60, 20, 10, .15); }
 .sp-tier-opt .sp-custom-icon { font-size: 1.4rem; }
 .sp-tier-head .sp-custom-icon { font-size: .8rem; }
-.sp-custom-label { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; vertical-align: 2px;
-  background: linear-gradient(180deg, #f3d98a 0%, var(--gold) 100%); color: var(--accent);
-  font-size: .64rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.sp-custom-label { display: inline-block; align-self: flex-start; padding: 1px 8px; border-radius: 3px;
+  background: linear-gradient(180deg, #8b1f2a 0%, #6b0f1a 100%); border-block: 1px solid #d4a73a; color: #f7e2a6;
+  font-family: "Cinzel", "Baloo Thambi 2", Georgia, serif; font-size: .64rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 #spCustomWrap small { display: block; margin-top: 4px; color: var(--text-muted); }
 
 #spCustomWrap[hidden] { display: none; }

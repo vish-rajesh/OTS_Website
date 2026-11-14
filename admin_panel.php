@@ -153,6 +153,14 @@ $user = requireRole('admin');
             <button class="btn-primary" id="newEventBtn"><i class="bi bi-plus-lg"></i> New Event</button>
           </div>
           <div class="filter-bar">
+            <input type="search" id="eventSearch" placeholder="Search title or location…" aria-label="Search events" style="width:250px" />
+            <select id="eventSort" aria-label="Sort events">
+              <option value="date_desc">Date: newest first</option>
+              <option value="date_asc">Date: oldest first</option>
+              <option value="upcoming">Upcoming first (soonest at the top)</option>
+              <option value="title">Title A–Z</option>
+              <option value="added">Recently added</option>
+            </select>
             <label><input type="checkbox" id="showUnpublished" checked /> Show all (incl. unpublished)</label>
           </div>
           <div id="eventsTable">
@@ -347,6 +355,14 @@ $user = requireRole('admin');
                 <option value="sports_coordinator">Sports Coord.</option>
                 <option value="coordinator">Coordinator (General)</option>
                 <option value="admin">Admins</option>
+                <option value="__committee">Committee members (have a title)</option>
+                <option value="__inactive">Deactivated accounts</option>
+              </select>
+              <select id="userSort" aria-label="Sort users">
+                <option value="name">Name A–Z</option>
+                <option value="name_desc">Name Z–A</option>
+                <option value="newest">Newest accounts first</option>
+                <option value="member_id">Member ID</option>
               </select>
             </div>
           </div>
@@ -1199,6 +1215,14 @@ $user = requireRole('admin');
           <label class="role-check-label"><input type="checkbox" name="uRoles" value="admin" /> Admin</label>
         </div>
       </div>
+      <div class="form-group">
+        <label for="uCommitteeTitle">Committee Title <small style="color:#6b7280;font-weight:400">(their job on the
+            executive committee)</small></label>
+        <select id="uCommitteeTitle"></select>
+        <small style="color:#6b7280">Shown next to their name on announcements, e.g. "Rabi Samuel, Secretary". It's only
+          a name: it doesn't change what they can do (that's the roles above). With no title, coordinators show their
+          coordinator role; admins and members show just their name. Titles come from the Committee page.</small>
+      </div>
       <div class="form-group"><label>Membership Expiry</label><input type="date" id="uExpiry" /></div>
       <div class="form-group"><label>New Password <small>(blank = no change)</small></label><input type="password"
           id="uPassword" placeholder="Leave blank to keep current" /></div>
@@ -1285,7 +1309,14 @@ $user = requireRole('admin');
   let allUsers = [],
     allEvents = [],
     allPosts = [],
-    allTickets = [];
+    allTickets = [],
+    committeeTitles = [];
+  const MY_ID = <?= (int)$user['id'] ?>;
+  // A sort choice remembered on this device (fine if the browser blocks storage).
+  const remembered = {
+    get: (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+  };
 
   async function api(action, data = null) {
     const opts = data ? {
@@ -1359,6 +1390,7 @@ $user = requireRole('admin');
       api('get_users'), api('get_events&all=1'), api('get_posts&all=1'), api('get_all_tickets')
     ]);
     allUsers = ud.users || [];
+    committeeTitles = ud.committee_titles || committeeTitles;
     allEvents = ed.events || [];
     allPosts = pd.posts || [];
     allTickets = td.tickets || [];
@@ -1387,14 +1419,39 @@ $user = requireRole('admin');
     renderEventsTable();
   }
 
+  // Sort events. An event with no date yet counts as later than every dated one.
+  function sortEvents(list, mode) {
+    const byTitle = (a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' });
+    const day = ev => ev.event_date || '9999-12-31';
+    const byDate = dir => (a, b) => (day(a) < day(b) ? -dir : day(a) > day(b) ? dir : 0) || byTitle(a, b);
+    if (mode === 'date_asc') return list.sort(byDate(1));
+    if (mode === 'title') return list.sort(byTitle);
+    if (mode === 'added') return list.sort((a, b) => b.id - a.id);
+    if (mode === 'upcoming') {   // coming up soonest first, then past events newest first
+      const next = list.filter(e => +e.is_upcoming).sort(byDate(1));
+      return next.concat(list.filter(e => !+e.is_upcoming).sort(byDate(-1)));
+    }
+    return list.sort(byDate(-1));   // date_desc
+  }
+
   function renderEventsTable() {
     const el = document.getElementById('eventsTable');
     if (!allEvents.length) {
       el.innerHTML = '<p class="empty-state">No events yet.</p>';
       return;
     }
+    const q = (document.getElementById('eventSearch')?.value || '').trim().toLowerCase();
+    const showAll = document.getElementById('showUnpublished')?.checked !== false;
+    const events = sortEvents(allEvents.filter(ev =>
+      (showAll || +ev.is_published) &&
+      (!q || [ev.title, ev.title_tamil, ev.location].join(' ').toLowerCase().includes(q))
+    ), document.getElementById('eventSort')?.value || 'date_desc');
+    if (!events.length) {
+      el.innerHTML = '<p class="empty-state">No events match.</p>';
+      return;
+    }
     el.innerHTML = `<table class="data-table"><thead><tr><th>Title</th><th>Date</th><th>Location</th><th>Prices</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody>${allEvents.map(ev => `<tr>
+    <tbody>${events.map(ev => `<tr>
       <td><strong>${esc(ev.title)}</strong>${ev.title_tamil?`<br><small class="text-muted">${esc(ev.title_tamil)}</small>`:''}</td>
       <td>${ev.event_date||'TBD'}${ev.event_time?'<br><small>'+esc(ev.event_time)+(ev.event_end_time?' – '+esc(ev.event_end_time):'')+'</small>':''}</td>
       <td>${esc(ev.location||'-')}</td>
@@ -1408,8 +1465,18 @@ $user = requireRole('admin');
         ${!ev.is_upcoming ? `<button class="btn-sm btn-outline" onclick="openPhotoModal(${ev.id})"><i class="bi bi-images"></i> Photos</button>` : ''}
         <button class="btn-sm btn-danger" onclick="deleteEvent(${ev.id})"><i class="bi bi-trash"></i></button>
       </td>
-    </tr>`).join('')}</tbody></table>`;
+    </tr>`).join('')}</tbody></table><p class="table-footer">${events.length === allEvents.length ? events.length + ' event' + (events.length !== 1 ? 's' : '') : events.length + ' of ' + allEvents.length + ' events'}</p>`;
   }
+  (() => {
+    const sort = document.getElementById('eventSort');
+    if (sort) {
+      sort.value = remembered.get('ots_event_sort', 'date_desc');
+      if (!sort.value) sort.value = 'date_desc';
+      sort.addEventListener('change', () => { remembered.set('ots_event_sort', sort.value); renderEventsTable(); });
+    }
+    document.getElementById('eventSearch')?.addEventListener('input', renderEventsTable);
+    document.getElementById('showUnpublished')?.addEventListener('change', renderEventsTable);
+  })();
 
   function openNewEvent() {
     editingEventId = null;
@@ -1867,7 +1934,7 @@ $user = requireRole('admin');
     <tbody>${allPosts.map(p => `<tr>
       <td><strong>${esc(p.title)}</strong></td>
       <td><span class="badge badge-${p.post_type}">${p.post_type}</span></td>
-      <td>${esc(p.author_name||'-')}</td>
+      <td>${esc(p.author_name||'-')}${p.author_title?`<br><small class="text-muted">${esc(p.author_title)}</small>`:''}</td>
       <td><span class="status-badge status-${p.is_published?'confirmed':'draft'}">${p.is_published?'Published':'Draft'}</span></td>
       <td>${p.created_at?.slice(0,10)||'-'}</td>
       <td class="action-btns">
@@ -2847,25 +2914,42 @@ $user = requireRole('admin');
   async function loadUsers() {
     const d = await api('get_users');
     allUsers = d.users || [];
+    committeeTitles = d.committee_titles || committeeTitles;
     renderUsersTable();
+  }
+
+  // Sort users. Names compare without caring about capitals ("sangeetha" sits with the S's).
+  function sortUsers(list, mode) {
+    const name = u => ((u.first_name || '') + ' ' + (u.last_name || '')).trim();
+    const byName = (a, b) => name(a).localeCompare(name(b), undefined, { sensitivity: 'base' }) || a.id - b.id;
+    if (mode === 'name_desc') return list.sort((a, b) => byName(b, a));
+    if (mode === 'newest') return list.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '') || b.id - a.id);
+    if (mode === 'member_id') return list.sort((a, b) =>   // accounts without an ID go last
+      (a.membership_number ? 0 : 1) - (b.membership_number ? 0 : 1) ||
+      (a.membership_number || '').localeCompare(b.membership_number || '', undefined, { numeric: true }) || byName(a, b));
+    return list.sort(byName);
   }
 
   function renderUsersTable() {
     const search = (document.getElementById('userSearch')?.value || '').toLowerCase();
     const role = document.getElementById('roleFilter')?.value || '';
-    let users = allUsers.filter(u => {
+    let users = sortUsers(allUsers.filter(u => {
       const allRoles = [u.role].concat(safeParseRoles(u.extra_roles));
-      return (!search || (u.first_name + ' ' + u.last_name + ' ' + u.email + ' ' + (u.membership_number || '')).toLowerCase().includes(search)) &&
-        (!role || allRoles.includes(role));
-    });
+      const roleOk = !role ? true
+        : role === '__committee' ? !!(u.committee_title || '').trim()
+        : role === '__inactive' ? u.account_status === 'inactive'
+        : allRoles.includes(role);
+      return (!search || (u.first_name + ' ' + u.last_name + ' ' + u.email + ' ' + (u.membership_number || '') + ' ' + (u.committee_title || '')).toLowerCase().includes(search)) &&
+        roleOk;
+    }), document.getElementById('userSort')?.value || 'name');
     const el = document.getElementById('usersTable');
     if (!users.length) {
       el.innerHTML = '<p class="empty-state">No users match.</p>';
       return;
     }
     el.innerHTML = `<table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Member ID</th><th>Expiry</th><th>Joined</th><th>Actions</th></tr></thead>
-    <tbody>${users.map(u => `<tr>
-      <td><strong>${esc(u.first_name+' '+u.last_name)}</strong>${u.invite_pending==1?'<br><span class="status-badge status-pending" style="white-space:nowrap">Invite pending</span>':''}</td>
+    <tbody>${users.map(u => `<tr${u.account_status === 'inactive' ? ' class="row-inactive"' : ''}>
+      <td><strong>${esc(u.first_name+' '+u.last_name)}</strong>${u.committee_title?`<br><span class="committee-chip" title="Committee title (shown on their announcements)"><i class="bi bi-award"></i> ${esc(u.committee_title)}</span>`:''}${u.invite_pending==1?'<br><span class="status-badge status-pending" style="white-space:nowrap">Invite pending</span>':''}${u.account_status==='inactive'?'<br><span class="status-badge status-inactive" style="white-space:nowrap">Deactivated</span>':''}</td>
       <td>${esc(u.email)}${u.zeffy_email?`<br><small style="color:#6b7280">Zeffy: ${esc(u.zeffy_email)}</small>`:''}</td>
       <td>${[u.role].concat(safeParseRoles(u.extra_roles)).map(r=>`<span class="role-badge role-${r.replace(/_/g,'-')}" style="font-size:.75rem;margin-right:2px">${{non_member:'Non-Member',member:'Member',social_media:'Social Media',membership_coordinator:'Membership Coord.',cultural_coordinator:'Cultural Coord.',sports_coordinator:'Sports Coord.',coordinator:'Coordinator',admin:'Admin'}[r]||r}</span>`).join('')}</td>
       <td>${esc(u.membership_number||'-')}</td>
@@ -2873,13 +2957,37 @@ $user = requireRole('admin');
       <td>${u.created_at?.slice(0,10)||'-'}</td>
       <td class="action-btns">
         ${u.invite_pending==1?`<button class="btn-sm btn-outline" title="Resend invite" onclick="resendInvite(${u.id})"><i class="bi bi-send"></i></button>`:''}
-        <button class="btn-sm btn-outline" onclick="editUser(${u.id})"><i class="bi bi-pencil"></i></button>
-        <button class="btn-sm btn-danger" title="${u.invite_pending==1?'Cancel invite':'Delete user'}" onclick="deleteUser(${u.id})"><i class="bi bi-trash"></i></button>
+        <button class="btn-sm btn-outline" onclick="editUser(${u.id})" title="Edit"><i class="bi bi-pencil"></i></button>
+        ${u.invite_pending==1 || u.id == MY_ID ? '' : u.account_status === 'inactive'
+          ? `<button class="btn-sm btn-outline" title="Reactivate: let them sign in again" onclick="setUserStatus(${u.id},'active')"><i class="bi bi-person-check"></i></button>`
+          : `<button class="btn-sm btn-outline" title="Deactivate: stop them signing in, keep their records" onclick="setUserStatus(${u.id},'inactive')"><i class="bi bi-person-slash"></i></button>`}
+        <button class="btn-sm btn-danger" title="${u.invite_pending==1?'Cancel invite':'Delete permanently'}" onclick="deleteUser(${u.id})"><i class="bi bi-trash"></i></button>
       </td>
-    </tr>`).join('')}</tbody></table><p class="table-footer">${users.length} user${users.length!=1?'s':''}</p>`;
+    </tr>`).join('')}</tbody></table><p class="table-footer">${users.length === allUsers.length ? users.length + ' user' + (users.length != 1 ? 's' : '') : users.length + ' of ' + allUsers.length + ' users'}</p>`;
   }
   document.getElementById('userSearch')?.addEventListener('input', renderUsersTable);
   document.getElementById('roleFilter')?.addEventListener('change', renderUsersTable);
+  (() => {
+    const sort = document.getElementById('userSort');
+    if (!sort) return;
+    sort.value = remembered.get('ots_user_sort', 'name');
+    if (!sort.value) sort.value = 'name';
+    sort.addEventListener('change', () => { remembered.set('ots_user_sort', sort.value); renderUsersTable(); });
+  })();
+
+  async function setUserStatus(id, status) {
+    const u = allUsers.find(x => x.id == id);
+    const who = u ? (u.first_name + ' ' + u.last_name).trim() : 'this person';
+    const ok = confirm(status === 'inactive'
+      ? `Deactivate ${who}?\n\nThey won't be able to sign in. Nothing is deleted: their tickets, membership and Zeffy purchases stay, and you can reactivate them at any time.`
+      : `Reactivate ${who}? They'll be able to sign in again.`);
+    if (!ok) return;
+    const d = await api('set_account_status', { id, status });
+    if (d.success) {
+      allUsers = [];
+      loadUsers();
+    } else alert(d.error || 'That didn\'t work. Please try again.');
+  }
 
   function editUser(id) {
     const u = allUsers.find(x => x.id == id);
@@ -2894,6 +3002,12 @@ $user = requireRole('admin');
     document.getElementById('uExpiry').value = u.membership_expiry || '';
     document.getElementById('uPassword').value = '';
     document.getElementById('userSaveMsg').style.display = 'none';
+    // Committee title: the Committee page's titles, plus their current one if it's no longer listed there
+    const titles = committeeTitles.slice();
+    if (u.committee_title && !titles.includes(u.committee_title)) titles.push(u.committee_title);
+    document.getElementById('uCommitteeTitle').innerHTML = '<option value="">None</option>' +
+      titles.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    document.getElementById('uCommitteeTitle').value = u.committee_title || '';
     // Set role checkboxes: primary role + extra_roles
     const allRoles = [u.role].concat(safeParseRoles(u.extra_roles));
     document.querySelectorAll('#uRolesGrid input[name="uRoles"]').forEach(cb => {
@@ -2922,6 +3036,7 @@ $user = requireRole('admin');
       role: primaryRole,
       extra_roles: extraRoles,
       membership_expiry: document.getElementById('uExpiry').value,
+      committee_title: document.getElementById('uCommitteeTitle').value,
       new_password: document.getElementById('uPassword').value,
     });
     const msg = document.getElementById('userSaveMsg');
@@ -3003,7 +3118,12 @@ $user = requireRole('admin');
   }
 
   async function deleteUser(id) {
-    if (!confirm('Delete this user? This cannot be undone.')) return;
+    const u = allUsers.find(x => x.id == id);
+    const who = u ? (u.first_name + ' ' + u.last_name).trim() : 'this user';
+    const ask = u && u.invite_pending == 1
+      ? `Cancel the invitation for ${who}? Their account is removed and the link in their email stops working.`
+      : `Permanently delete ${who}?\n\nTheir account and their tickets are erased and can't be brought back. (Zeffy payments stay on file and attach again if they sign up later.)\n\nTo stop them signing in but keep their records, press Cancel and use Deactivate (the person-with-a-line button) instead.`;
+    if (!confirm(ask)) return;
     const d = await api('delete_user', {
       id
     });

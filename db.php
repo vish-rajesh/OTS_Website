@@ -386,8 +386,11 @@ function _initSchema(PDO $db): void {
         END");
     try { $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_membership_number ON users(membership_number)"); } catch (PDOException) {}
 
-    // account_status: 'active' | 'inactive' — soft-removal flag (no hard deletes)
+    // account_status: 'active' | 'inactive'. Deactivated accounts keep all their records but can't sign in.
     try { $db->exec("ALTER TABLE users ADD COLUMN account_status TEXT NOT NULL DEFAULT 'active'"); } catch (PDOException) {}
+    // committee_title: their job on the executive committee ("Secretary"), shown with their name on
+    // announcements. Only a name: it gives no access (that's what the roles are for).
+    try { $db->exec("ALTER TABLE users ADD COLUMN committee_title TEXT NOT NULL DEFAULT ''"); } catch (PDOException) {}
     // extra_roles: JSON array of additional roles beyond the primary role column
     try { $db->exec("ALTER TABLE users ADD COLUMN extra_roles TEXT NOT NULL DEFAULT '[]'"); } catch (PDOException) {}
 }

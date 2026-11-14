@@ -122,6 +122,20 @@
           <img class="sponsor-logo" src="${esc(s.logo_small)}" alt="${esc(s.name)}">
           ${badgeHtml(s)}</span></li>`).join('')}
       </ul></div></div></div>`;
+    fitTags(box);
+    document.fonts?.ready.then(() => fitTags(box));
+  }
+
+  // Same as in sponsor_strip.js: a long custom label shrinks to fit its ribbon (to 80%), then "…".
+  function fitTags(scope) {
+    scope.querySelectorAll('.sponsor-tag').forEach(t => {
+      t.style.fontSize = '';
+      const base = parseFloat(getComputedStyle(t).fontSize);
+      for (let size = base; t.scrollWidth > t.clientWidth && size > base * 0.8;) {
+        size -= 0.25;
+        t.style.fontSize = size + 'px';
+      }
+    });
   }
 
   async function onListClick(e) {
@@ -166,7 +180,7 @@
           <div class="form-group" id="spCustomWrap" hidden>
             <label for="spCustom">Text shown on the logo</label>
             <input type="text" id="spCustom" maxlength="30" placeholder="e.g. Media Partner" />
-            <small>Up to 30 characters. Shown in a small gold tag where the other types show their badge.</small>
+            <small>Shown on a ribbon across the top of the logo, where the other types show their badge. Short labels look best: about 20 letters fit on a phone (30 at most).</small>
           </div>
           <div class="form-group">
             <label for="spLogo">Logo</label>

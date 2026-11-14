@@ -6,6 +6,7 @@
  * - All logos fit: they sit still, centred.
  * - "Reduce motion" turned on in the device settings: no sliding; the row can be swiped instead.
  * - The ✕ button tucks the strip into a slim bar for the rest of the visit, and opens it again.
+ * - Long custom labels shrink a little to fit their ribbon (same helper in sponsors_admin.js for the preview).
  */
 (function () {
   'use strict';
@@ -19,8 +20,21 @@
   const SPEED = 40;   // pixels per second
   const KEY = 'ots_sponsors_hidden';
 
+  // A custom label longer than its ribbon: shrink it, down to 80% of the normal size, then "…".
+  function fitTags() {
+    track.querySelectorAll('.sponsor-tag').forEach(t => {
+      t.style.fontSize = '';
+      const base = parseFloat(getComputedStyle(t).fontSize);
+      for (let size = base; t.scrollWidth > t.clientWidth && size > base * 0.8;) {
+        size -= 0.25;
+        t.style.fontSize = size + 'px';
+      }
+    });
+  }
+
   function layout() {
     track.querySelectorAll('[data-copy]').forEach(n => n.remove());
+    fitTags();                                     // before copying, so the copies match
     box.classList.remove('is-scrolling', 'is-static', 'is-manual');
     if (reduceMotion.matches) { box.classList.add('is-manual'); return; }
     const setWidth = track.scrollWidth;           // one set of logos, spacing included
@@ -53,6 +67,7 @@
   let hiddenBefore = false;
   try { hiddenBefore = sessionStorage.getItem(KEY) === '1'; } catch (e) { /* private mode */ }
   if (hiddenBefore) setHidden(true); else layout();
+  document.fonts?.ready.then(fitTags);             // measured again once the ribbon's font has loaded
 
   let t;
   window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (!bar.classList.contains('is-collapsed')) layout(); }, 150); });

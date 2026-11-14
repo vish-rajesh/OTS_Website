@@ -164,10 +164,11 @@ try {
         case 'get_posts':
             $db = getDB();
             $published = isset($_GET['all']) && isAdmin() ? '' : 'WHERE is_published=1';
-            $rows = $db->query("SELECT p.*, u.first_name||' '||u.last_name AS author_name
+            $rows = $db->query("SELECT p.*, u.first_name||' '||u.last_name AS author_name,
+                                       u.role AS author_role, u.extra_roles AS author_extra_roles, u.committee_title AS author_committee_title
                                 FROM posts p LEFT JOIN users u ON p.created_by=u.id
                                 $published ORDER BY p.created_at DESC")->fetchAll();
-            echo json_encode(['success' => true, 'posts' => $rows]);
+            echo json_encode(['success' => true, 'posts' => withAuthorTitles($rows)]);
             break;
 
         case 'get_site_content':
@@ -1407,7 +1408,7 @@ HTML);
             $rows = $db->query(
                 "SELECT id,email,first_name,last_name,role,membership_number,membership_expiry,
                         membership_status,phone,created_at,account_status
-                 FROM users ORDER BY first_name ASC, last_name ASC"
+                 FROM users ORDER BY first_name||' '||last_name COLLATE NOCASE, id"
             )->fetchAll();
             echo json_encode(['success' => true, 'users' => $rows]);
             break;
@@ -1463,8 +1464,20 @@ HTML);
             requireMethod('POST');
             requireRole(['admin', 'membership_coordinator']);
             $db     = getDB();
+            $me     = getCurrentUser();
             $id     = (int)($input['id'] ?? 0);
             $status = in_array($input['status'] ?? '', ['active','inactive']) ? $input['status'] : 'inactive';
+            $target = $db->prepare("SELECT id, role, extra_roles FROM users WHERE id=?");
+            $target->execute([$id]);
+            $target = $target->fetch();
+            if (!$target) { echo json_encode(['success'=>false,'error'=>'That account no longer exists.']); break; }
+            // Deactivated accounts can't sign in, so guard against locking out the people who run the site.
+            if ($status === 'inactive' && $id === (int)$me['id']) {
+                echo json_encode(['success'=>false,'error'=>"You can't deactivate your own account."]); break;
+            }
+            if ($status === 'inactive' && !isAdmin($me) && isStaff($target)) {
+                echo json_encode(['success'=>false,'error'=>"Only an admin can deactivate an organiser's account."]); break;
+            }
             $db->prepare("UPDATE users SET account_status=? WHERE id=?")->execute([$status, $id]);
             echo json_encode(['success'=>true]);
             break;
@@ -1474,9 +1487,10 @@ HTML);
             requireRole('admin');
             $db   = getDB();
             $rows = $db->query(
-                "SELECT id,email,first_name,last_name,role,extra_roles,membership_number,membership_expiry,membership_status,phone,created_at,email_verified,account_status,invite_pending,invited_at,zeffy_email FROM users ORDER BY created_at DESC"
+                "SELECT id,email,first_name,last_name,role,extra_roles,committee_title,membership_number,membership_expiry,membership_status,phone,created_at,email_verified,account_status,invite_pending,invited_at,zeffy_email
+                 FROM users ORDER BY first_name||' '||last_name COLLATE NOCASE, id"
             )->fetchAll();
-            echo json_encode(['success' => true, 'users' => $rows]);
+            echo json_encode(['success' => true, 'users' => $rows, 'committee_titles' => committeeTitleOptions($db)]);
             break;
 
         case 'invite_user':
@@ -1632,8 +1646,12 @@ HTML);
             requireRole('admin');
             $db = getDB();
             $upd = $db->prepare(
-                "UPDATE users SET first_name=?,last_name=?,email=?,role=?,extra_roles=?,membership_expiry=?,membership_status=COALESCE(?,membership_status),phone=? WHERE id=?"
+                "UPDATE users SET first_name=?,last_name=?,email=?,role=?,extra_roles=?,membership_expiry=?,membership_status=COALESCE(?,membership_status),phone=?,
+                                  committee_title=COALESCE(?,committee_title) WHERE id=?"
             );
+            // Committee title: just a name shown on their announcements ("Secretary"); unchanged unless sent.
+            $committeeTitle = array_key_exists('committee_title', $input)
+                ? mb_substr(trim(strip_tags((string)$input['committee_title'])), 0, 60) : null;
             // If extra_roles provided (array), validate and re-sort just like assign_role
             $allowedRoles = ['non_member','member','coordinator','social_media','membership_coordinator','cultural_coordinator','sports_coordinator','admin'];
             $updRoles = [];
@@ -1649,6 +1667,7 @@ HTML);
                 $input['membership_expiry'] ?? null,
                 $input['membership_status'] ?? null, // unchanged unless sent
                 trim($input['phone'] ?? ''),
+                $committeeTitle,
                 (int)($input['id'] ?? 0),
             ]);
             if (!empty($input['new_password'])) {
