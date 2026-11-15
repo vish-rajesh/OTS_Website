@@ -200,7 +200,8 @@ function autoAccountSummary(PDO $db, int $userId): array {
  */
 function autoAccountSend(PDO $db, int $userId, bool $isReminder = false): bool {
     $s = $db->prepare("SELECT u.id, u.email, u.first_name, a.kind
-                       FROM users u JOIN auto_accounts a ON a.user_id = u.id WHERE u.id=?");
+                       FROM users u JOIN auto_accounts a ON a.user_id = u.id
+                       WHERE u.id=? AND u.account_status='active'");   // never email a deactivated or deleted account
     $s->execute([$userId]);
     $u = $s->fetch();
     if (!$u) return false;
@@ -303,7 +304,8 @@ function autoAccountsRun(PDO $db, bool $force = false): array {
 
         // 1. Retry welcome emails that failed last time.
         $retry = $db->prepare("SELECT a.user_id FROM auto_accounts a JOIN users u ON u.id=a.user_id
-                               WHERE a.welcome_sent_at IS NULL AND a.attempts < ? ORDER BY a.created_at LIMIT ?");
+                               WHERE a.welcome_sent_at IS NULL AND a.attempts < ? AND u.account_status='active'
+                               ORDER BY a.created_at LIMIT ?");
         $retry->execute([AUTO_ACCOUNT_MAX_ATTEMPTS, $budget]);
         foreach ($retry->fetchAll(PDO::FETCH_COLUMN) as $uid) {
             $budget--;
@@ -326,7 +328,7 @@ function autoAccountsRun(PDO $db, bool $force = false): array {
             $rem = $db->prepare("SELECT a.user_id FROM auto_accounts a JOIN users u ON u.id=a.user_id
                                  WHERE a.welcome_sent_at IS NOT NULL AND a.welcome_sent_at <= ?
                                    AND a.reminder_sent_at IS NULL AND a.activated_at IS NULL
-                                   AND u.must_change_password=1 AND a.attempts < ?
+                                   AND u.must_change_password=1 AND a.attempts < ? AND u.account_status='active'
                                  ORDER BY a.welcome_sent_at LIMIT ?");
             $rem->execute([date('Y-m-d H:i:s', time() - AUTO_ACCOUNT_REMINDER_AFTER), AUTO_ACCOUNT_MAX_ATTEMPTS, $budget]);
             foreach ($rem->fetchAll(PDO::FETCH_COLUMN) as $uid) {

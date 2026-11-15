@@ -386,8 +386,17 @@ function _initSchema(PDO $db): void {
         END");
     try { $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_membership_number ON users(membership_number)"); } catch (PDOException) {}
 
-    // account_status: 'active' | 'inactive'. Deactivated accounts keep all their records but can't sign in.
+    // account_status:
+    //   'active'   normal.
+    //   'inactive' deactivated, by the member themselves or an organiser. Every record is kept, but the
+    //              account can't sign in and the site treats its email as unknown. Only an admin can
+    //              reactivate it.
+    //   'deleted'  deleted by an admin. Only the row and its member ID remain (shown as "Deleted
+    //              account"), so the number is never reused; the person's details and records are gone.
     try { $db->exec("ALTER TABLE users ADD COLUMN account_status TEXT NOT NULL DEFAULT 'active'"); } catch (PDOException) {}
+    // When the account was last deactivated, reactivated or deleted, and by whom (a users.id).
+    try { $db->exec("ALTER TABLE users ADD COLUMN status_changed_at DATETIME"); } catch (PDOException) {}
+    try { $db->exec("ALTER TABLE users ADD COLUMN status_changed_by INTEGER"); } catch (PDOException) {}
     // committee_title: their job on the executive committee ("Secretary"), shown with their name on
     // announcements. Only a name: it gives no access (that's what the roles are for).
     try { $db->exec("ALTER TABLE users ADD COLUMN committee_title TEXT NOT NULL DEFAULT ''"); } catch (PDOException) {}

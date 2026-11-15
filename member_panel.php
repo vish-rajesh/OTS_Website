@@ -16,6 +16,7 @@ $isMember = isActiveMember($user);
   <link rel="stylesheet" href="<?= asset('styles.css') ?>"/>
   <link rel="stylesheet" href="<?= asset('admin_styles.css') ?>"/>
   <script src="<?= asset('panel_mobile.js') ?>"></script>
+  <script src="<?= asset('panel_confirm.js') ?>"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 </head>
@@ -147,6 +148,13 @@ $isMember = isActiveMember($user);
         </div>
         <button class="btn-primary" id="saveProfile">Save Changes</button>
       </div>
+      <?php if (!isAdmin($user)): ?>
+      <div class="panel-card danger-card" style="max-width:560px">
+        <h3>Deactivate Account</h3>
+        <p>Deactivating signs you out and stops anyone signing in with your email. Your membership, tickets and purchase history are kept, but you can't turn the account back on yourself: an admin has to do it.</p>
+        <button class="btn-outline btn-outline-danger" id="deactivateMyAccount" type="button"><i class="bi bi-person-slash"></i> Deactivate my account…</button>
+      </div>
+      <?php endif; ?>
     </section>
 
     <!-- ── Tickets Tab (Zeffy) ───────────────────────────────────────────── -->
@@ -514,6 +522,36 @@ document.getElementById('saveProfile')?.addEventListener('click', async () => {
   msg.style.display = 'block';
   btn.disabled = false; btn.textContent = 'Save Changes';
   if (d.success) document.getElementById('pfPassword').value = '';
+});
+
+// ── Deactivate my own account ───────────────────────────────────────────────
+document.getElementById('deactivateMyAccount')?.addEventListener('click', async () => {
+  const email = <?= json_encode($user['email']) ?>;
+  const done = await OTSConfirm.open({
+    title: 'Deactivate your account?',
+    danger: true,
+    points: [
+      'You\'ll be signed out straight away and won\'t be able to sign in again with ' + email + '.',
+      'Nothing is deleted: your member ID, membership, tickets and purchase history are kept. You just can\'t see them.',
+      'It doesn\'t cancel or refund a membership or tickets you\'ve bought.',
+      'You can\'t undo this yourself. To use your account again, email admin@ottawatamilsangam.com from ' + email + ' and an admin can turn it back on.',
+    ],
+    tick: 'I understand that only an admin can turn my account back on.',
+    password: 'Enter your password to confirm',
+    confirmLabel: 'Deactivate my account',
+    onConfirm: async ({ password }) => {
+      const d = await api('deactivate_my_account', { password });
+      return d.success ? null : (d.error || 'That didn\'t work. Please try again.');
+    },
+  });
+  if (!done) return;
+  await OTSConfirm.open({
+    title: 'Your account is deactivated',
+    intro: 'You\'ve been signed out. If you change your mind, email admin@ottawatamilsangam.com from ' + email + '.',
+    okOnly: true,
+    confirmLabel: 'Go to the home page',
+  });
+  window.location.href = 'index.php';
 });
 
 // ── Logout ────────────────────────────────────────────────────────────────

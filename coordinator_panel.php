@@ -27,6 +27,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
   <script src="<?= asset('agenda_admin.js') ?>"></script>
   <script src="<?= asset('panel_mobile.js') ?>"></script>
   <script src="<?= asset('panel_sort.js') ?>"></script>
+  <script src="<?= asset('panel_confirm.js') ?>"></script>
   <?php if ($canSponsors): ?><script src="<?= asset('sponsors_admin.js') ?>"></script><?php endif; ?>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -199,13 +200,13 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
           <h3>Member Accounts</h3>
           <button class="btn-primary" id="newMemberAccountBtn"><i class="bi bi-plus-lg"></i> Add Member</button>
         </div>
-        <p class="section-hint">Add, edit, or deactivate member accounts. Deactivated accounts can't sign in, but nothing is deleted: reactivate them at any time.</p>
+        <p class="section-hint">Add, edit, or deactivate member accounts. A deactivated account can't sign in, but nothing on it is deleted. Only an admin can reactivate an account, so deactivate only when you're sure.</p>
         <div class="filter-bar" style="margin-bottom:12px">
           <input type="text" id="memberSearch" placeholder="Search name or email…" style="width:260px" oninput="filterMembersList()"/>
           <select id="memberStatusFilter" onchange="filterMembersList()">
             <option value="">All Status</option>
             <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
+            <option value="inactive">Deactivated</option>
           </select>
           <select id="memberSort" aria-label="Sort members">
             <option value="name">Name A–Z</option>
@@ -1117,6 +1118,26 @@ const MEMBER_SORTS = {
 };
 OTSSort.bind('memberSort', 'member_accounts', () => filterMembersList());
 
+// Admins (who can also open this panel) may reactivate accounts; coordinators can't.
+const CAN_REACTIVATE = <?= isAdmin($user) ? 'true' : 'false' ?>;
+// Organisers' accounts can only be deactivated by an admin.
+function isOrganiser(u) {
+  let extra = [];
+  try { extra = JSON.parse(u.extra_roles || '[]') || []; } catch (e) {}
+  return [u.role].concat(extra).some(r => r !== 'member' && r !== 'non_member');
+}
+// "by the member · 14 Nov 2026" for a deactivated account (stored times are UTC).
+function statusWhen(u) {
+  const by = u.status_changed_by_name === 'self' ? 'by the member'
+    : u.status_changed_by_name ? 'by ' + u.status_changed_by_name : '';
+  let when = '';
+  if (u.status_changed_at) {
+    const d = new Date(String(u.status_changed_at).replace(' ', 'T') + 'Z');
+    when = isNaN(d) ? String(u.status_changed_at).slice(0, 10) : d.toLocaleDateString('en-CA', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  return [by, when].filter(Boolean).join(' · ');
+}
+
 async function loadMemberAccounts() {
   const d = await api('get_members_list');
   allMemberAccounts = d.users || [];
@@ -1139,16 +1160,25 @@ function filterMembersList() {
   </tr></thead><tbody>${list.map(u => {
     const acct   = u.account_status || 'active';
     const acctBg = acct === 'inactive' ? 'background:#fee2e2;color:#991b1b' : 'background:#d1fae5;color:#065f46';
+    const staff  = isOrganiser(u);
+    let statusBtn;
+    if (acct === 'active') {
+      statusBtn = staff && !CAN_REACTIVATE
+        ? `<span class="text-muted" style="font-size:.78rem" title="Only an admin can deactivate an organiser's account"><i class="bi bi-shield-lock"></i> Organiser</span>`
+        : `<button class="btn-sm btn-danger" onclick="setMaStatus(${u.id},'inactive')" title="Deactivate: stops them signing in. Only an admin can undo it."><i class="bi bi-person-slash"></i></button>`;
+    } else {
+      statusBtn = CAN_REACTIVATE
+        ? `<button class="btn-sm btn-outline" onclick="setMaStatus(${u.id},'active')" title="Reactivate"><i class="bi bi-person-check"></i></button>`
+        : `<span class="text-muted" style="font-size:.78rem" title="Only an admin can reactivate an account. The member should email admin@ottawatamilsangam.com."><i class="bi bi-lock"></i> Admin only</span>`;
+    }
     return `<tr style="${acct==='inactive'?'opacity:.65':''}">
       <td><strong>${esc(u.first_name+' '+u.last_name)}</strong></td>
       <td style="font-size:.85rem;color:var(--text-muted)">${esc(u.email)}</td>
       <td><span style="font-size:.8rem;padding:2px 8px;border-radius:99px;background:#e0f2fe;color:#0369a1">${esc(u.membership_status||'none')}</span></td>
-      <td><span style="font-size:.8rem;padding:2px 8px;border-radius:99px;${acctBg}">${acct.toUpperCase()}</span></td>
+      <td><span style="font-size:.8rem;padding:2px 8px;border-radius:99px;${acctBg}">${acct === 'inactive' ? 'DEACTIVATED' : 'ACTIVE'}</span>${acct==='inactive'?`<span class="status-when">${esc(statusWhen(u))}</span>`:''}</td>
       <td class="action-btns">
         <button class="btn-sm btn-outline" onclick="openEditMa(${u.id})"><i class="bi bi-pencil"></i></button>
-        ${acct==='active'
-          ? `<button class="btn-sm btn-danger" onclick="setMaStatus(${u.id},'inactive')" title="Deactivate"><i class="bi bi-person-slash"></i></button>`
-          : `<button class="btn-sm btn-outline" onclick="setMaStatus(${u.id},'active')" title="Reactivate"><i class="bi bi-person-check"></i></button>`}
+        ${statusBtn}
       </td>
     </tr>`;
   }).join('')}</tbody></table>`;
@@ -1187,12 +1217,32 @@ function openEditMa(id) {
 }
 
 async function setMaStatus(id, status) {
-  if (!confirm(status === 'inactive'
-    ? 'Deactivate this account? They won\'t be able to sign in. No data is deleted, and you can reactivate it at any time.'
-    : 'Reactivate this account? They\'ll be able to sign in again.')) return;
-  const d = await api('set_account_status', { id, status });
-  if (d.success) { allMemberAccounts = []; loadMemberAccounts(); }
-  else alert(d.error || 'That didn\'t work. Please try again.');
+  const u   = allMemberAccounts.find(x => x.id == id);
+  const who = u ? (u.first_name + ' ' + u.last_name).trim() || u.email : 'this person';
+  const opts = status === 'inactive' ? {
+    title: `Deactivate ${who}'s account?`,
+    danger: true,
+    points: [
+      'They\'re signed out straight away and can\'t sign in. If they try, the site says it can\'t find an account with that email.',
+      'Nothing is deleted: their member ID, membership, tickets and purchases all stay.',
+      CAN_REACTIVATE
+        ? 'You can reactivate it later from this list or User Management.'
+        : 'You can\'t undo this. Only an admin can reactivate the account, so the member would have to email admin@ottawatamilsangam.com and ask.',
+    ],
+    tick: CAN_REACTIVATE ? null : 'I understand that only an admin can reactivate this account.',
+    confirmLabel: 'Deactivate account',
+  } : {
+    title: `Reactivate ${who}'s account?`,
+    points: ['They can sign in again with their usual password, and everything on the account is as it was.'],
+    confirmLabel: 'Reactivate account',
+  };
+  opts.onConfirm = async () => {
+    const d = await api('set_account_status', { id, status });
+    return d.success ? null : (d.error || 'That didn\'t work. Please try again.');
+  };
+  if (!(await OTSConfirm.open(opts))) return;
+  allMemberAccounts = [];
+  loadMemberAccounts();
 }
 
 document.getElementById('newMemberAccountBtn')?.addEventListener('click', openNewMa);

@@ -15,7 +15,7 @@ $isInvite = false; // admin-sent invitation rather than a forgotten password
 if ($token) {
     // Validate token without consuming it
     $db   = getDB();
-    $stmt = $db->prepare("SELECT id, reset_expires, invite_pending FROM users WHERE reset_token=? LIMIT 1");
+    $stmt = $db->prepare("SELECT id, reset_expires, invite_pending FROM users WHERE reset_token=? AND account_status='active' LIMIT 1");
     $stmt->execute([$token]);
     $row = $stmt->fetch();
     if ($row) {

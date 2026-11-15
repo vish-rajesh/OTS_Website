@@ -1409,9 +1409,13 @@ HTML);
             requireRole(['admin', 'membership_coordinator']);
             $db   = getDB();
             $rows = $db->query(
-                "SELECT id,email,first_name,last_name,role,membership_number,membership_expiry,
-                        membership_status,phone,created_at,account_status
-                 FROM users ORDER BY first_name||' '||last_name COLLATE NOCASE, id"
+                "SELECT u.id,u.email,u.first_name,u.last_name,u.role,u.extra_roles,u.membership_number,u.membership_expiry,
+                        u.membership_status,u.phone,u.created_at,u.account_status,u.status_changed_at,
+                        CASE WHEN c.id=u.id THEN 'self' WHEN c.account_status='deleted' THEN 'a deleted account'
+                             ELSE trim(c.first_name||' '||c.last_name) END AS status_changed_by_name
+                 FROM users u LEFT JOIN users c ON c.id=u.status_changed_by
+                 WHERE u.account_status<>'deleted'
+                 ORDER BY u.first_name||' '||u.last_name COLLATE NOCASE, u.id"
             )->fetchAll();
             echo json_encode(['success' => true, 'users' => $rows]);
             break;
@@ -1446,10 +1450,13 @@ HTML);
                 ]);
                 echo json_encode(['success'=>true,'id'=>$db->lastInsertId()]);
             } else {
+                if (!filter_var(strtolower(trim($input['email'] ?? '')), FILTER_VALIDATE_EMAIL)) {
+                    echo json_encode(['success'=>false,'error'=>'Valid email required']); break;
+                }
                 // Update — membership coordinator cannot change roles to admin/coordinator
                 $db->prepare(
                     "UPDATE users SET first_name=?,last_name=?,email=?,phone=?,
-                     membership_status=?,membership_expiry=? WHERE id=?"
+                     membership_status=?,membership_expiry=? WHERE id=? AND account_status<>'deleted'"
                 )->execute([
                     trim($input['first_name'] ?? ''),
                     trim($input['last_name']  ?? ''),
@@ -1470,10 +1477,14 @@ HTML);
             $me     = getCurrentUser();
             $id     = (int)($input['id'] ?? 0);
             $status = in_array($input['status'] ?? '', ['active','inactive']) ? $input['status'] : 'inactive';
-            $target = $db->prepare("SELECT id, role, extra_roles FROM users WHERE id=?");
+            $target = $db->prepare("SELECT id, role, extra_roles FROM users WHERE id=? AND account_status<>'deleted'");
             $target->execute([$id]);
             $target = $target->fetch();
             if (!$target) { echo json_encode(['success'=>false,'error'=>'That account no longer exists.']); break; }
+            // Reactivating is for admins only: someone who was deactivated has to ask an admin.
+            if ($status === 'active' && !isAdmin($me)) {
+                echo json_encode(['success'=>false,'error'=>'Only an admin can reactivate an account.']); break;
+            }
             // Deactivated accounts can't sign in, so guard against locking out the people who run the site.
             if ($status === 'inactive' && $id === (int)$me['id']) {
                 echo json_encode(['success'=>false,'error'=>"You can't deactivate your own account."]); break;
@@ -1481,7 +1492,26 @@ HTML);
             if ($status === 'inactive' && !isAdmin($me) && isStaff($target)) {
                 echo json_encode(['success'=>false,'error'=>"Only an admin can deactivate an organiser's account."]); break;
             }
-            $db->prepare("UPDATE users SET account_status=? WHERE id=?")->execute([$status, $id]);
+            accountSetStatus($db, $id, $status, (int)$me['id']);
+            echo json_encode(['success'=>true]);
+            break;
+
+        case 'deactivate_my_account':
+            // A member closing their own account. Their records are kept and only an admin can turn
+            // it back on, so they confirm with their password (not just a click on a signed-in screen).
+            requireMethod('POST');
+            $me = requireLogin();
+            if (isAdmin($me)) {
+                echo json_encode(['success'=>false,'error'=>'Admin accounts can\'t be deactivated from here. Ask another admin to do it in User Management.']); break;
+            }
+            $db = getDB();
+            $pw = $db->prepare("SELECT password FROM users WHERE id=?");
+            $pw->execute([$me['id']]);
+            if (!password_verify((string)($input['password'] ?? ''), (string)$pw->fetchColumn())) {
+                echo json_encode(['success'=>false,'error'=>'That password isn\'t right. Please try again.']); break;
+            }
+            accountSetStatus($db, (int)$me['id'], 'inactive', (int)$me['id']);
+            authLogout();
             echo json_encode(['success'=>true]);
             break;
 
@@ -1490,8 +1520,13 @@ HTML);
             requireRole('admin');
             $db   = getDB();
             $rows = $db->query(
-                "SELECT id,email,first_name,last_name,role,extra_roles,committee_title,membership_number,membership_expiry,membership_status,phone,created_at,email_verified,account_status,invite_pending,invited_at,zeffy_email
-                 FROM users ORDER BY first_name||' '||last_name COLLATE NOCASE, id"
+                "SELECT u.id,u.email,u.first_name,u.last_name,u.role,u.extra_roles,u.committee_title,u.membership_number,u.membership_expiry,
+                        u.membership_status,u.phone,u.created_at,u.email_verified,u.account_status,u.invite_pending,u.invited_at,u.zeffy_email,
+                        u.status_changed_at,
+                        CASE WHEN c.id=u.id THEN 'self' WHEN c.account_status='deleted' THEN 'a deleted account'
+                             ELSE trim(c.first_name||' '||c.last_name) END AS status_changed_by_name
+                 FROM users u LEFT JOIN users c ON c.id=u.status_changed_by
+                 ORDER BY u.first_name||' '||u.last_name COLLATE NOCASE, u.id"
             )->fetchAll();
             echo json_encode(['success' => true, 'users' => $rows, 'committee_titles' => committeeTitleOptions($db)]);
             break;
@@ -1538,7 +1573,7 @@ HTML);
             requireMethod('POST');
             requireRole('admin');
             $db   = getDB();
-            $stmt = $db->prepare("SELECT id,email,first_name,role,extra_roles FROM users WHERE id=? AND invite_pending=1 LIMIT 1");
+            $stmt = $db->prepare("SELECT id,email,first_name,role,extra_roles FROM users WHERE id=? AND invite_pending=1 AND account_status='active' LIMIT 1");
             $stmt->execute([(int)($input['id'] ?? 0)]);
             $u = $stmt->fetch();
             if (!$u) { echo json_encode(['success'=>false,'error'=>'No pending invite for that user.']); break; }
@@ -1614,7 +1649,7 @@ HTML);
             $db    = getDB();
             $email = strtolower(trim($input['email'] ?? ''));
             if (!$email) { echo json_encode(['success'=>false,'error'=>'Email required']); break; }
-            $stmt  = $db->prepare("SELECT id,email,first_name,last_name,role,extra_roles,account_status FROM users WHERE email LIKE ? LIMIT 10");
+            $stmt  = $db->prepare("SELECT id,email,first_name,last_name,role,extra_roles,account_status FROM users WHERE email LIKE ? AND account_status<>'deleted' LIMIT 10");
             $stmt->execute(['%' . $email . '%']);
             echo json_encode(['success'=>true,'users'=>$stmt->fetchAll()]);
             break;
@@ -1640,7 +1675,7 @@ HTML);
             usort($roles, fn($a,$b) => array_search($a,$hierarchy) <=> array_search($b,$hierarchy));
             $primaryRole = $roles[0];
             $extraRoles  = array_slice($roles, 1);
-            $db->prepare("UPDATE users SET role=?, extra_roles=? WHERE id=?")->execute([$primaryRole, json_encode($extraRoles), $id]);
+            $db->prepare("UPDATE users SET role=?, extra_roles=? WHERE id=? AND account_status<>'deleted'")->execute([$primaryRole, json_encode($extraRoles), $id]);
             echo json_encode(['success'=>true,'role'=>$primaryRole,'extra_roles'=>$extraRoles]);
             break;
 
@@ -1648,9 +1683,12 @@ HTML);
             requireMethod('POST');
             requireRole('admin');
             $db = getDB();
+            if (!filter_var(strtolower(trim($input['email'] ?? '')), FILTER_VALIDATE_EMAIL)) {
+                echo json_encode(['success'=>false,'error'=>'Enter a valid email address.']); break;
+            }
             $upd = $db->prepare(
                 "UPDATE users SET first_name=?,last_name=?,email=?,role=?,extra_roles=?,membership_expiry=?,membership_status=COALESCE(?,membership_status),phone=?,
-                                  committee_title=COALESCE(?,committee_title) WHERE id=?"
+                                  committee_title=COALESCE(?,committee_title) WHERE id=? AND account_status<>'deleted'"
             );
             // Committee title: just a name shown on their announcements ("Secretary"); unchanged unless sent.
             $committeeTitle = array_key_exists('committee_title', $input)
@@ -1674,7 +1712,7 @@ HTML);
                 (int)($input['id'] ?? 0),
             ]);
             if (!empty($input['new_password'])) {
-                $db->prepare("UPDATE users SET password=? WHERE id=?")->execute([
+                $db->prepare("UPDATE users SET password=? WHERE id=? AND account_status<>'deleted'")->execute([
                     password_hash($input['new_password'], PASSWORD_DEFAULT), (int)$input['id']
                 ]);
             }
@@ -1691,13 +1729,43 @@ HTML);
         case 'delete_user':
             requireMethod('POST');
             requireRole('admin');
+            // Erases the person and their records but keeps the row with its member ID, shown as
+            // "Deleted account", so the admin can see the number existed and it's never reused.
             $uid = (int)($input['id'] ?? 0);
             $me  = getCurrentUser();
             if ($uid === (int)$me['id']) { echo json_encode(['success'=>false,'error'=>'Cannot delete yourself']); break; }
             $db = getDB();
-            $db->prepare("DELETE FROM tickets WHERE user_id=?")->execute([$uid]);
-            zeffyReleasePurchases($db, $uid); // otherwise they'd cascade-delete with the account
-            $db->prepare("DELETE FROM users WHERE id=?")->execute([$uid]);
+            $found = $db->prepare("SELECT 1 FROM users WHERE id=? AND account_status<>'deleted'");
+            $found->execute([$uid]);
+            if (!$found->fetch()) { echo json_encode(['success'=>false,'error'=>'That account has already been deleted.']); break; }
+            $db->beginTransaction();
+            try {
+                // Zeffy sales are Zeffy's records (the hourly pull would bring them back anyway): they
+                // stay in Zeffy Sales under the buyer's email, and attach again if that email signs up.
+                zeffyReleasePurchases($db, $uid);
+                foreach (['zeffy_purchases', 'memberships', 'tickets', 'event_form_submissions'] as $t) {
+                    $db->prepare("DELETE FROM $t WHERE user_id=?")->execute([$uid]);   // form answers go with their submission
+                }
+                // Announcements, events and pages they wrote as an organiser stay (without their name).
+                // auto_accounts keeps its row so an account is never created for this email again.
+                $db->prepare(
+                    // The email column must stay unique and filled: "deleted#89" isn't an email address, so
+                    // no sign-up or invite (which all check the format) can ever claim it first.
+                    "UPDATE users SET email='deleted#'||id, password='', first_name='', last_name='',
+                            role='non_member', extra_roles='[]', committee_title='', phone=NULL,
+                            membership_expiry=NULL, membership_status='none', email_verified=0,
+                            verification_token=NULL, verification_expires=NULL, reset_token=NULL, reset_expires=NULL,
+                            login_attempts=0, locked_until=NULL, must_change_password=0, invite_pending=0, invited_at=NULL,
+                            zeffy_email=NULL, zeffy_synced_at=NULL, zeffy_verified=0,
+                            zeffy_email_pending=NULL, zeffy_email_token=NULL, zeffy_email_expires=NULL,
+                            account_status='deleted', status_changed_at=CURRENT_TIMESTAMP, status_changed_by=?
+                     WHERE id=?"
+                )->execute([(int)$me['id'], $uid]);
+                $db->commit();
+            } catch (Throwable $e) {
+                $db->rollBack();
+                throw $e;
+            }
             echo json_encode(['success' => true]);
             break;
 

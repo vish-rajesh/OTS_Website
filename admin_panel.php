@@ -17,6 +17,7 @@ $user = requireRole('admin');
   <script src="<?= asset('agenda_admin.js') ?>"></script>
   <script src="<?= asset('panel_mobile.js') ?>"></script>
   <script src="<?= asset('panel_sort.js') ?>"></script>
+  <script src="<?= asset('panel_confirm.js') ?>"></script>
   <script src="<?= asset('sponsors_admin.js') ?>"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link
@@ -375,6 +376,7 @@ $user = requireRole('admin');
                 <option value="admin">Admins</option>
                 <option value="__committee">Committee members (have a title)</option>
                 <option value="__inactive">Deactivated accounts</option>
+                <option value="__deleted">Deleted accounts (member ID only)</option>
               </select>
               <select id="userSort" aria-label="Sort users">
                 <option value="name">Name A–Z</option>
@@ -1368,12 +1370,36 @@ $user = requireRole('admin');
   let editingPostId = null,
     editingEventId = null,
     editingUserId = null;
-  let allUsers = [],
+  let allUsers = [],      // every account except deleted ones
+    deletedUsers = [],      // deleted accounts: only their member ID is left
     allEvents = [],
     allPosts = [],
     allTickets = [],
     committeeTitles = [];
   const MY_ID = <?= (int)$user['id'] ?>;
+
+  // Deleted accounts are kept apart, so no count, list or search includes them;
+  // User Management shows them under "Deleted accounts".
+  function setUsers(d) {
+    const list = (d && d.users) || [];
+    allUsers = list.filter(u => u.account_status !== 'deleted');
+    deletedUsers = list.filter(u => u.account_status === 'deleted');
+    committeeTitles = (d && d.committee_titles) || committeeTitles;
+  }
+
+  // "14 Nov 2026" from a stored UTC time ("2026-11-14 18:30:00"), in the viewer's time zone.
+  function shortDate(utc) {
+    if (!utc) return '';
+    const d = new Date(String(utc).replace(' ', 'T') + 'Z');
+    return isNaN(d) ? String(utc).slice(0, 10) : d.toLocaleDateString('en-CA', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  // "by the member · 14 Nov 2026" / "by Mem Coord · 14 Nov 2026" for a deactivated or deleted account.
+  function statusWhen(u) {
+    const by = u.status_changed_by_name === 'self' ? 'by the member'
+      : u.status_changed_by_name ? 'by ' + u.status_changed_by_name : '';
+    return [by, shortDate(u.status_changed_at)].filter(Boolean).join(' · ');
+  }
+  const isStaffUser = u => [u.role].concat(safeParseRoles(u.extra_roles)).some(r => r !== 'member' && r !== 'non_member');
   // Sort menus (panel_sort.js): each list's choices, keyed by the <option> values in its toolbar.
   const cmp = OTSSort.by;
   const fullName = u => ((u.first_name || '') + ' ' + (u.last_name || '')).trim();
@@ -1449,8 +1475,7 @@ $user = requireRole('admin');
     const [ud, ed, pd, td] = await Promise.all([
       api('get_users'), api('get_events&all=1'), api('get_posts&all=1'), api('get_all_tickets')
     ]);
-    allUsers = ud.users || [];
-    committeeTitles = ud.committee_titles || committeeTitles;
+    setUsers(ud);
     allEvents = ed.events || [];
     allPosts = pd.posts || [];
     allTickets = td.tickets || [];
@@ -2991,9 +3016,7 @@ $user = requireRole('admin');
 
   // ── Users ─────────────────────────────────────────────────────────────────
   async function loadUsers() {
-    const d = await api('get_users');
-    allUsers = d.users || [];
-    committeeTitles = d.committee_titles || committeeTitles;
+    setUsers(await api('get_users'));
     renderUsersTable();
   }
 
@@ -3008,7 +3031,10 @@ $user = requireRole('admin');
   function renderUsersTable() {
     const search = (document.getElementById('userSearch')?.value || '').toLowerCase();
     const role = document.getElementById('roleFilter')?.value || '';
-    let users = OTSSort.apply(allUsers.filter(u => {
+    const showDeleted = role === '__deleted';
+    const pool = showDeleted ? deletedUsers : allUsers;
+    let users = OTSSort.apply(pool.filter(u => {
+      if (showDeleted) return !search || (u.membership_number || '').toLowerCase().includes(search);
       const allRoles = [u.role].concat(safeParseRoles(u.extra_roles));
       const roleOk = !role ? true
         : role === '__committee' ? !!(u.committee_title || '').trim()
@@ -3019,12 +3045,25 @@ $user = requireRole('admin');
     }), USER_SORTS, 'userSort');
     const el = document.getElementById('usersTable');
     if (!users.length) {
-      el.innerHTML = '<p class="empty-state">No users match.</p>';
+      el.innerHTML = showDeleted
+        ? '<p class="empty-state">No deleted accounts.</p>'
+        : '<p class="empty-state">No users match.</p>';
+      return;
+    }
+    if (showDeleted) {
+      // Only the member ID is left: no details, no actions.
+      el.innerHTML = `<p class="section-hint">These accounts were deleted. Their details and records are gone; the member ID stays so it's never given to anyone else.</p>
+      <table class="data-table"><thead><tr><th>Member ID</th><th>Account</th><th>Joined</th></tr></thead>
+      <tbody>${users.map(u => `<tr class="row-deleted">
+        <td><strong>${esc(u.membership_number || '-')}</strong></td>
+        <td><span class="deleted-name">Deleted account</span><span class="status-when">Deleted ${esc(statusWhen(u))}</span></td>
+        <td>${u.created_at?.slice(0,10)||'-'}</td>
+      </tr>`).join('')}</tbody></table><p class="table-footer">${users.length} deleted account${users.length != 1 ? 's' : ''}</p>`;
       return;
     }
     el.innerHTML = `<table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Member ID</th><th>Expiry</th><th>Joined</th><th>Actions</th></tr></thead>
     <tbody>${users.map(u => `<tr${u.account_status === 'inactive' ? ' class="row-inactive"' : ''}>
-      <td><strong>${esc(u.first_name+' '+u.last_name)}</strong>${u.committee_title?`<br><span class="committee-chip" title="Committee title (shown on their announcements)"><i class="bi bi-award"></i> ${esc(u.committee_title)}</span>`:''}${u.invite_pending==1?'<br><span class="status-badge status-pending" style="white-space:nowrap">Invite pending</span>':''}${u.account_status==='inactive'?'<br><span class="status-badge status-inactive" style="white-space:nowrap">Deactivated</span>':''}</td>
+      <td><strong>${esc(u.first_name+' '+u.last_name)}</strong>${u.committee_title?`<br><span class="committee-chip" title="Committee title (shown on their announcements)"><i class="bi bi-award"></i> ${esc(u.committee_title)}</span>`:''}${u.invite_pending==1?'<br><span class="status-badge status-pending" style="white-space:nowrap">Invite pending</span>':''}${u.account_status==='inactive'?`<br><span class="status-badge status-inactive" style="white-space:nowrap">Deactivated</span><span class="status-when">${esc(statusWhen(u))}</span>`:''}</td>
       <td>${esc(u.email)}${u.zeffy_email?`<br><small style="color:#6b7280">Zeffy: ${esc(u.zeffy_email)}</small>`:''}</td>
       <td>${[u.role].concat(safeParseRoles(u.extra_roles)).map(r=>`<span class="role-badge role-${r.replace(/_/g,'-')}" style="font-size:.75rem;margin-right:2px">${{non_member:'Non-Member',member:'Member',social_media:'Social Media',membership_coordinator:'Membership Coord.',cultural_coordinator:'Cultural Coord.',sports_coordinator:'Sports Coord.',coordinator:'Coordinator',admin:'Admin'}[r]||r}</span>`).join('')}</td>
       <td>${esc(u.membership_number||'-')}</td>
@@ -3036,7 +3075,7 @@ $user = requireRole('admin');
         ${u.invite_pending==1 || u.id == MY_ID ? '' : u.account_status === 'inactive'
           ? `<button class="btn-sm btn-outline" title="Reactivate: let them sign in again" onclick="setUserStatus(${u.id},'active')"><i class="bi bi-person-check"></i></button>`
           : `<button class="btn-sm btn-outline" title="Deactivate: stop them signing in, keep their records" onclick="setUserStatus(${u.id},'inactive')"><i class="bi bi-person-slash"></i></button>`}
-        <button class="btn-sm btn-danger" title="${u.invite_pending==1?'Cancel invite':'Delete permanently'}" onclick="deleteUser(${u.id})"><i class="bi bi-trash"></i></button>
+        <button class="btn-sm btn-danger" title="${u.invite_pending==1?'Cancel invite':'Delete: erase their details and records, keep the member ID'}" onclick="deleteUser(${u.id})"><i class="bi bi-trash"></i></button>
       </td>
     </tr>`).join('')}</tbody></table><p class="table-footer">${users.length === allUsers.length ? users.length + ' user' + (users.length != 1 ? 's' : '') : users.length + ' of ' + allUsers.length + ' users'}</p>`;
   }
@@ -3047,15 +3086,34 @@ $user = requireRole('admin');
   async function setUserStatus(id, status) {
     const u = allUsers.find(x => x.id == id);
     const who = u ? (u.first_name + ' ' + u.last_name).trim() : 'this person';
-    const ok = confirm(status === 'inactive'
-      ? `Deactivate ${who}?\n\nThey won't be able to sign in. Nothing is deleted: their tickets, membership and Zeffy purchases stay, and you can reactivate them at any time.`
-      : `Reactivate ${who}? They'll be able to sign in again.`);
-    if (!ok) return;
-    const d = await api('set_account_status', { id, status });
-    if (d.success) {
-      allUsers = [];
-      loadUsers();
-    } else alert(d.error || 'That didn\'t work. Please try again.');
+    const opts = status === 'inactive' ? {
+      title: `Deactivate ${who}'s account?`,
+      danger: true,
+      points: [
+        'They\'re signed out straight away and can\'t sign in. If they try, the site says it can\'t find an account with that email, the same as for an email that was never registered.',
+        ...(u && isStaffUser(u) ? ['They also lose their organiser access while the account is deactivated.'] : []),
+        'Nothing is deleted. Their member ID, membership, tickets and Zeffy purchases all stay.',
+        'Any password-reset or invitation link already emailed to them stops working.',
+        'You or another admin can reactivate it at any time from this list. Coordinators can\'t.',
+      ],
+      confirmLabel: 'Deactivate account',
+    } : {
+      title: `Reactivate ${who}'s account?`,
+      points: [
+        ...(u && u.status_changed_by_name === 'self'
+          ? [`They deactivated this account themselves (${shortDate(u.status_changed_at)}). Check they've asked to have it back.`] : []),
+        'They can sign in again with their usual password, and everything on the account is as it was.',
+        'If they\'ve forgotten their password, they can use "Forgot password" on the sign-in form.',
+      ],
+      confirmLabel: 'Reactivate account',
+    };
+    opts.onConfirm = async () => {
+      const d = await api('set_account_status', { id, status });
+      return d.success ? null : (d.error || 'That didn\'t work. Please try again.');
+    };
+    if (!(await OTSConfirm.open(opts))) return;
+    allUsers = [];
+    loadUsers();
   }
 
   function editUser(id) {
@@ -3188,19 +3246,47 @@ $user = requireRole('admin');
 
   async function deleteUser(id) {
     const u = allUsers.find(x => x.id == id);
-    const who = u ? (u.first_name + ' ' + u.last_name).trim() : 'this user';
-    const ask = u && u.invite_pending == 1
-      ? `Cancel the invitation for ${who}? Their account is removed and the link in their email stops working.`
-      : `Permanently delete ${who}?\n\nTheir account and their tickets are erased and can't be brought back. (Zeffy payments stay on file and attach again if they sign up later.)\n\nTo stop them signing in but keep their records, press Cancel and use Deactivate (the person-with-a-line button) instead.`;
-    if (!confirm(ask)) return;
-    const d = await api('delete_user', {
-      id
-    });
-    if (d.success) {
-      allUsers = [];
-      loadUsers();
-      loadOverview();
-    } else alert(d.error);
+    if (!u) return;
+    const who = (u.first_name + ' ' + u.last_name).trim() || u.email;
+    const num = u.membership_number || 'number';
+    const opts = u.invite_pending == 1 ? {
+      title: `Cancel the invitation for ${who}?`,
+      danger: true,
+      points: [
+        'The link in their invitation email stops working.',
+        `Their member ID ${num} stays on the list as "Deleted account" and is never given to anyone else.`,
+      ],
+      confirmLabel: 'Cancel invitation',
+      cancelLabel: 'Keep invitation',
+    } : {
+      title: `Delete ${who}'s account for good?`,
+      danger: true,
+      intro: 'This can\'t be undone.',
+      sections: [
+        { heading: 'Deleted', tone: 'danger', points: [
+          'Their name, email, phone and password. Nobody can sign in to this account again.',
+          'Their membership and membership history on this site.',
+          'Their site tickets, and their volunteer and performer form entries.',
+          'Their roles and committee title.',
+        ] },
+        { heading: 'Kept', tone: 'keep', points: [
+          `Member ID ${num}, shown as "Deleted account" (under Deleted accounts in this list), so the number is never given to anyone else.`,
+          'Their Zeffy sales, which are Zeffy\'s records, in Zeffy Sales. If they sign up again with the same email, those purchases (a paid membership too) go to the new account, which gets a new member ID.',
+          'Announcements and events they wrote as an organiser, without their name.',
+        ] },
+      ],
+      note: 'To stop them signing in but keep everything, press Cancel and use Deactivate (the person-with-a-line button) instead.',
+      typeWord: 'DELETE',
+      confirmLabel: 'Delete account',
+    };
+    opts.onConfirm = async () => {
+      const d = await api('delete_user', { id });
+      return d.success ? null : (d.error || 'That didn\'t work. Please try again.');
+    };
+    if (!(await OTSConfirm.open(opts))) return;
+    allUsers = [];
+    loadUsers();
+    loadOverview();
   }
 
   // ── Role Assignment Search ────────────────────────────────────────────────
@@ -3682,7 +3768,7 @@ $user = requireRole('admin');
     const [ud, td, tierd] = await Promise.all([
       api('get_users'), api('get_all_memberships'), api('get_membership_tiers')
     ]);
-    allUsers = ud.users || [];
+    setUsers(ud);
     allMembershipHistory = td.memberships || [];
     memTiers = tierd.tiers || [];
 

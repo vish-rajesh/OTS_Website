@@ -619,6 +619,51 @@ body.panel-body {
   padding-right: 28px;
 }
 
+/* Warning dialogs (panel_confirm.js): deactivating or deleting an account. Sits above other pop-ups. */
+.ots-dialog { position: fixed; inset: 0; z-index: 300; display: flex; align-items: flex-start; justify-content: center;
+  padding: 40px 20px; overflow-y: auto; }
+.ots-dialog-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); backdrop-filter: blur(3px); }
+.ots-dialog-box { max-width: 500px; z-index: 1; }
+.ots-dialog-box h3.ots-dialog-title { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; padding-right: 0; line-height: 1.25; }
+.ots-dialog-box.is-danger h3.ots-dialog-title i { color: #b91c1c; font-size: 1.1rem; margin-top: 3px; }
+.ots-dialog-intro { font-size: .9rem; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.5; }
+.ots-dialog-points { margin: 0 0 14px; padding-left: 20px; font-size: .875rem; color: var(--text-primary); line-height: 1.5; }
+.ots-dialog-points li + li { margin-top: 6px; }
+.ots-dialog-section { border-radius: var(--radius-sm); padding: 10px 14px 2px; margin-bottom: 12px; background: var(--panel-bg); }
+.ots-dialog-section h4 { font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 6px; color: var(--text-secondary); }
+.ots-dialog-section.tone-danger { background: #fef2f2; }
+.ots-dialog-section.tone-danger h4 { color: #b91c1c; }
+.ots-dialog-section.tone-keep { background: #f0fdf4; }
+.ots-dialog-section.tone-keep h4 { color: #166534; }
+.ots-dialog-section .ots-dialog-points { margin-bottom: 10px; }
+.ots-dialog-note { font-size: .82rem; color: var(--text-muted); margin-bottom: 14px; line-height: 1.5; }
+.ots-dialog-tick { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; margin-bottom: 14px;
+  border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: .86rem; font-weight: 600; cursor: pointer; line-height: 1.4; }
+.ots-dialog-tick input { width: 18px; height: 18px; margin-top: 1px; flex-shrink: 0; accent-color: var(--accent); }
+.ots-dialog-field { margin-bottom: 14px; }
+.ots-dialog-error[hidden] { display: none; }
+.ots-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.ots-dialog-actions button { justify-content: center; text-align: center; }
+.btn-primary.btn-destructive { background: #b91c1c; }
+.btn-primary.btn-destructive:hover:not(:disabled) { background: #991b1b; }
+@media (max-width: 600px) {
+  .ots-dialog { padding: 10px 8px; }
+  .ots-dialog-actions button { flex: 1 1 auto; min-height: 44px; }
+}
+
+/* A member's own "Deactivate my account" card (member dashboard, My Profile). */
+.danger-card { border: 1px solid #fecaca; }
+.danger-card h3 { color: #991b1b; }
+.danger-card p { font-size: .875rem; color: var(--text-secondary); line-height: 1.55; margin-bottom: 14px; }
+.btn-outline.btn-outline-danger { color: #b91c1c; border-color: #fca5a5; }
+.btn-outline.btn-outline-danger:hover { color: #fff; background: #b91c1c; border-color: #b91c1c; }
+
+/* Deleted accounts in User Management: only the member ID is left. */
+.status-deleted { background: #e5e7eb; color: #374151; }
+.data-table tr.row-deleted td { color: var(--text-muted); }
+.deleted-name { font-style: italic; font-weight: 600; }
+.status-when { display: block; margin-top: 3px; font-size: .74rem; color: var(--text-muted); white-space: normal; }
+
 /* ── Image Uploader ──────────────────────────────────────────────────────── */
 .image-uploader { position: relative; }
 .upload-zone {

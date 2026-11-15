@@ -26,7 +26,7 @@ function getCurrentUser(): ?array {
         $stmt = $db->prepare(
             "SELECT id, email, first_name, last_name, role, extra_roles, membership_number, membership_expiry, membership_status, phone, email_verified,
                     committee_title
-             FROM users WHERE id = ? AND account_status <> 'inactive' LIMIT 1"   // deactivated: signed out
+             FROM users WHERE id = ? AND account_status = 'active' LIMIT 1"   // deactivated or deleted: signed out
         );
         $stmt->execute([$_SESSION['user_id']]);
         return $stmt->fetch() ?: null;
@@ -203,8 +203,32 @@ function withAuthorTitles(array $posts): array {
             'committee_title' => $p['author_committee_title'] ?? '',
         ]) : '';
         unset($p['author_role'], $p['author_extra_roles'], $p['author_committee_title']);
+        // A deleted account has no name left, so its posts show no author.
+        $p['author_name'] = trim((string)($p['author_name'] ?? ''));
     }
     return $posts;
+}
+
+// ─── Deactivating accounts ──────────────────────────────────────────────────
+
+// What sign-in says for an email with no usable account. A deactivated or deleted account gets
+// exactly the same answer as an email that was never registered, so nothing hints that it exists.
+const LOGIN_NOT_FOUND = 'We couldn\'t find an account with that email and password.';
+
+/**
+ * Deactivate ('inactive') or reactivate ('active') an account; $byId is who did it. Callers check
+ * permission. Deactivating also cancels any link already emailed to them (password reset,
+ * invitation, email or Zeffy-email confirmation), so none of those can be used to get back in.
+ */
+function accountSetStatus(PDO $db, int $id, string $status, int $byId): void {
+    $cancelLinks = $status === 'inactive'
+        ? ", reset_token=NULL, reset_expires=NULL, verification_token=NULL, verification_expires=NULL,
+           zeffy_email_pending=NULL, zeffy_email_token=NULL, zeffy_email_expires=NULL"
+        : "";
+    $db->prepare("UPDATE users SET account_status=?, status_changed_at=CURRENT_TIMESTAMP, status_changed_by=?,
+                         login_attempts=0, locked_until=NULL $cancelLinks
+                  WHERE id=? AND account_status<>'deleted'")
+       ->execute([$status, $byId, $id]);
 }
 
 // ─── Auth Actions ───────────────────────────────────────────────────────────
@@ -215,8 +239,10 @@ function authLogin(string $email, string $password): array {
     $stmt->execute([strtolower(trim($email))]);
     $user = $stmt->fetch();
 
-    if (!$user) {
-        return ['success' => false, 'error' => 'Invalid email or password.'];
+    // No account, or a deactivated or deleted one: the same answer either way, checked before the
+    // password, attempt counter and lockout, which would otherwise show that the account exists.
+    if (!$user || ($user['account_status'] ?? 'active') !== 'active') {
+        return ['success' => false, 'error' => LOGIN_NOT_FOUND];
     }
 
     // Check lockout
@@ -241,11 +267,6 @@ function authLogin(string $email, string $password): array {
            ->execute([$attempts, $user['id']]);
         $remaining = MAX_LOGIN_ATTEMPTS - $attempts;
         return ['success' => false, 'error' => "Invalid email or password. {$remaining} attempt(s) remaining."];
-    }
-
-    // Deactivated by an organiser: their records are kept, but the account can't be used.
-    if (($user['account_status'] ?? 'active') === 'inactive') {
-        return ['success' => false, 'error' => 'This account has been deactivated. If you think this is a mistake, please email admin@ottawatamilsangam.com.'];
     }
 
     // Check email verification requirement
@@ -308,9 +329,15 @@ function authRegister(array $data): array {
     }
 
     $db = getDB();
-    $exists = $db->prepare("SELECT id FROM users WHERE email=?");
+    $exists = $db->prepare("SELECT account_status FROM users WHERE email=?");
     $exists->execute([$email]);
-    if ($exists->fetch()) return ['success' => false, 'error' => 'That email is already registered.'];
+    $existing = $exists->fetch();
+    // A deactivated account still owns its email (an admin may reactivate it). Sign-in says it
+    // isn't found, so don't say "already registered" here: point them to someone who can help.
+    if ($existing && $existing['account_status'] !== 'active') {
+        return ['success' => false, 'error' => 'That email can\'t be used to create an account. Please email admin@ottawatamilsangam.com for help.'];
+    }
+    if ($existing) return ['success' => false, 'error' => 'That email is already registered.'];
 
     $hash    = password_hash($data['password'], PASSWORD_DEFAULT);
     $memNum  = null;   // the database assigns the next member ID (OTS-0001, ...)
@@ -375,7 +402,8 @@ function authLogout(): void {
 function authForgotPassword(string $email): array {
     $db    = getDB();
     $email = strtolower(trim($email));
-    $stmt  = $db->prepare("SELECT id, first_name FROM users WHERE email=? LIMIT 1");
+    // Deactivated accounts get nothing, the same as unknown emails.
+    $stmt  = $db->prepare("SELECT id, first_name FROM users WHERE email=? AND account_status='active' LIMIT 1");
     $stmt->execute([$email]);
     $user = $stmt->fetch();
 
@@ -403,7 +431,7 @@ function authResetPassword(string $token, string $password): array {
     }
 
     $db   = getDB();
-    $stmt = $db->prepare("SELECT id FROM users WHERE reset_token=? AND reset_expires > CURRENT_TIMESTAMP LIMIT 1");
+    $stmt = $db->prepare("SELECT id FROM users WHERE reset_token=? AND reset_expires > CURRENT_TIMESTAMP AND account_status='active' LIMIT 1");
     $stmt->execute([$token]);
     $user = $stmt->fetch();
 

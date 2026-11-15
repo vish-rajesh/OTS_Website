@@ -801,7 +801,7 @@ function zeffyPurchasesForMember(array $rows): array {
  * responsible for checking the person's identity first.
  */
 function zeffyAdminSetEmail(PDO $db, int $userId, string $email): array {
-    $u = $db->prepare("SELECT id, email, zeffy_email FROM users WHERE id=?");
+    $u = $db->prepare("SELECT id, email, zeffy_email FROM users WHERE id=? AND account_status<>'deleted'");
     $u->execute([$userId]);
     $user = $u->fetch();
     if (!$user) return ['success' => false, 'error' => 'User not found.'];
