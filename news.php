@@ -106,7 +106,7 @@
           <span class="post-type-badge">${esc(typeLabel)}</span>
         </div>
         ${post.content ? `<div class="post-card-body">${post.content}</div>` : ''}
-        ${post.image_path ? `<img class="post-card-img" src="assets/${esc(post.image_path)}" alt="${esc(post.title)}" loading="lazy">` : ''}
+        ${imgSrc(post.image_path) ? `<img class="post-card-img" src="${esc(imgSrc(post.image_path))}" alt="${esc(post.title)}" loading="lazy" onerror="this.remove()">` : ''}
       `;
       container.appendChild(card);
     });
@@ -116,6 +116,16 @@
 
   function esc(s) {
     return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // A post's picture is stored the way the panels upload it: a full Cloudinary address, or a
+  // path on this site ("uploads/posts/img_….jpg"). Both work as they are (the home page uses
+  // them the same way). A bare file name, from older posts, is in assets/.
+  function imgSrc(p) {
+    p = String(p || '').trim();
+    if (/^https?:\/\//i.test(p)) return p;
+    if (!p || p.includes(':')) return '';   // nothing, or some other kind of address
+    return p.includes('/') ? p : 'assets/' + p;
   }
 })();
 </script>
