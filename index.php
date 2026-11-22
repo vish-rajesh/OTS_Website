@@ -68,8 +68,12 @@ include_once "header.php";
       <div class="posts-grid">
         <?php foreach ($recentPosts as $post): ?>
         <article class="post-card">
-          <?php if ($post['image_path']): ?>
-          <img src="<?= e($post['image_path']) ?>" alt="<?= e($post['title']) ?>" class="post-img" />
+          <?php if ($post['image_path']):
+            // The picture shows whole (a tall poster isn't cropped), over a blurred copy of itself.
+            $bg = preg_match('#^[A-Za-z0-9_\-./:~%]+$#', $post['image_path']) ? $post['image_path'] : ''; ?>
+          <div class="post-img-frame"<?php if ($bg): ?> style="--post-img:url('<?= e($bg) ?>')"<?php endif; ?>>
+            <img src="<?= e($post['image_path']) ?>" alt="<?= e($post['title']) ?>" class="post-img" loading="lazy" onerror="this.parentNode.remove()" />
+          </div>
           <?php endif; ?>
           <div class="post-body">
             <span class="post-type-badge post-type-<?= e($post['post_type']) ?>"><?= e($post['post_type']) ?></span>
@@ -78,7 +82,6 @@ include_once "header.php";
             <p class="post-meta">
               <i class="bi bi-clock"></i>
               <?= date('M j, Y', strtotime($post['created_at'])) ?>
-              <?php if ($post['author_name']): ?> · <?= e($post['author_name']) ?><?php if ($post['author_title']): ?>, <?= e($post['author_title']) ?><?php endif; ?><?php endif; ?>
             </p>
           </div>
         </article>
@@ -244,10 +247,26 @@ document.querySelectorAll('.fade-in').forEach(el => obs.observe(el));
 }
 
 
+.post-img-frame {
+  position: relative;
+  height: 230px;
+  overflow: hidden;
+  background: #efe5cf;
+}
+.post-img-frame::before {            /* the same picture, blurred, fills the space around a poster */
+  content: "";
+  position: absolute;
+  inset: -24px;
+  background: var(--post-img, none) center / cover no-repeat;
+  filter: blur(18px) saturate(1.15);
+  opacity: .6;
+}
 .post-img {
+  position: relative;
+  display: block;
   width: 100%;
-  height: 160px;
-  object-fit: cover;
+  height: 100%;
+  object-fit: contain;
 }
 
 .post-body {

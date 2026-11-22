@@ -171,7 +171,13 @@ try {
                                        u.role AS author_role, u.extra_roles AS author_extra_roles, u.committee_title AS author_committee_title
                                 FROM posts p LEFT JOIN users u ON p.created_by=u.id
                                 $published ORDER BY p.created_at DESC")->fetchAll();
-            echo json_encode(['success' => true, 'posts' => withAuthorTitles($rows)]);
+            $rows = withAuthorTitles($rows);
+            // Announcements don't say who posted them; only the panels' post lists show the author.
+            if (!($viewer && isStaff($viewer))) {
+                foreach ($rows as &$r) unset($r['author_name'], $r['author_title'], $r['created_by']);
+                unset($r);
+            }
+            echo json_encode(['success' => true, 'posts' => $rows]);
             break;
 
         case 'get_site_content':
@@ -1411,9 +1417,12 @@ HTML);
             $rows = $db->query(
                 "SELECT u.id,u.email,u.first_name,u.last_name,u.role,u.extra_roles,u.membership_number,u.membership_expiry,
                         u.membership_status,u.phone,u.created_at,u.account_status,u.status_changed_at,
+                        cm.id AS cur_membership_id, cm.tier_name AS cur_plan, cm.started_at AS cur_started,
+                        cm.expires_at AS cur_expires, cm.status AS cur_status, cm.family_members AS cur_family,
                         CASE WHEN c.id=u.id THEN 'self' WHEN c.account_status='deleted' THEN 'a deleted account'
                              ELSE trim(c.first_name||' '||c.last_name) END AS status_changed_by_name
                  FROM users u LEFT JOIN users c ON c.id=u.status_changed_by
+                 LEFT JOIN memberships cm ON cm.id = " . currentMembershipSql() . "
                  WHERE u.account_status<>'deleted'
                  ORDER BY u.first_name||' '||u.last_name COLLATE NOCASE, u.id"
             )->fetchAll();
@@ -1523,9 +1532,12 @@ HTML);
                 "SELECT u.id,u.email,u.first_name,u.last_name,u.role,u.extra_roles,u.committee_title,u.membership_number,u.membership_expiry,
                         u.membership_status,u.phone,u.created_at,u.email_verified,u.account_status,u.invite_pending,u.invited_at,u.zeffy_email,
                         u.status_changed_at,
+                        cm.id AS cur_membership_id, cm.tier_name AS cur_plan, cm.started_at AS cur_started,
+                        cm.expires_at AS cur_expires, cm.status AS cur_status, cm.family_members AS cur_family,
                         CASE WHEN c.id=u.id THEN 'self' WHEN c.account_status='deleted' THEN 'a deleted account'
                              ELSE trim(c.first_name||' '||c.last_name) END AS status_changed_by_name
                  FROM users u LEFT JOIN users c ON c.id=u.status_changed_by
+                 LEFT JOIN memberships cm ON cm.id = " . currentMembershipSql() . "
                  ORDER BY u.first_name||' '||u.last_name COLLATE NOCASE, u.id"
             )->fetchAll();
             echo json_encode(['success' => true, 'users' => $rows, 'committee_titles' => committeeTitleOptions($db)]);
@@ -1897,6 +1909,7 @@ HTML);
                     'currency'    => $p['currency'],
                     'status'      => $p['status'],
                     'bought_at'   => $p['bought_at'],
+                    'family'      => $d['family'],
                     'has_account' => true,
                 ];
             }
@@ -1914,6 +1927,7 @@ HTML);
                     'currency'    => $p['currency'],
                     'status'      => $p['status'],
                     'bought_at'   => $p['bought_at'],
+                    'family'      => $d['family'],
                     'has_account' => false,
                 ];
             }
@@ -2082,13 +2096,23 @@ HTML);
             $user = requireLogin();
             $db   = getDB();
             $stmt = $db->prepare(
-                "SELECT m.*, mt.icon FROM memberships m
-                 LEFT JOIN membership_tiers mt ON m.tier_id=mt.id
-                 WHERE m.user_id=? ORDER BY m.created_at DESC LIMIT 1"
+                "SELECT m.id, m.tier_name, m.price_paid, m.started_at, m.expires_at, m.status, m.is_recurring,
+                        m.family_members, mt.icon
+                 FROM memberships m LEFT JOIN membership_tiers mt ON m.tier_id=mt.id
+                 WHERE m.user_id=?
+                 ORDER BY (m.status IN ('active','cancelled')) DESC, m.expires_at DESC, m.id DESC"   // current first (see currentMembershipSql)
             );
             $stmt->execute([$user['id']]);
-            $mem = $stmt->fetch();
-            echo json_encode(['success' => true, 'membership' => $mem ?: null, 'status' => $user['membership_status'] ?? 'none']);
+            $all = $stmt->fetchAll();
+            foreach ($all as &$m) $m['family'] = familyList($m['family_members']);
+            unset($m);
+            echo json_encode([
+                'success'    => true,
+                'membership' => $all[0] ?? null,
+                'history'    => array_slice($all, 1),
+                'primary'    => trim($user['first_name'] . ' ' . $user['last_name']),
+                'status'     => $user['membership_status'] ?? 'none',
+            ]);
             break;
 
         case 'cancel_membership':
@@ -2111,6 +2135,59 @@ HTML);
             $db->prepare("UPDATE memberships SET is_recurring=? WHERE user_id=? AND status='active'")
                ->execute([$val, $user['id']]);
             echo json_encode(['success' => true]);
+            break;
+
+        case 'get_member_details':
+            // One account's membership details for the admin and membership coordinator:
+            // the primary member (the account holder), every membership, each with its family.
+            requireRole(['admin', 'membership_coordinator']);
+            $db = getDB();
+            $id = (int)($_GET['id'] ?? 0);
+            $u  = $db->prepare("SELECT id, first_name, last_name, email, phone, membership_number, membership_status,
+                                       membership_expiry, account_status
+                                FROM users WHERE id=? AND account_status<>'deleted'");
+            $u->execute([$id]);
+            $u = $u->fetch();
+            if (!$u) { echo json_encode(['success' => false, 'error' => 'That account no longer exists.']); break; }
+            $ms = $db->prepare("SELECT id, tier_name, price_paid, started_at, expires_at, status, notes, family_members, family_source
+                                FROM memberships WHERE user_id=?
+                                ORDER BY (status IN ('active','cancelled')) DESC, expires_at DESC, id DESC");
+            $ms->execute([$id]);
+            $ms = $ms->fetchAll();
+            foreach ($ms as &$m) { $m['family'] = familyList($m['family_members']); unset($m['family_members']); }
+            unset($m);
+            echo json_encode(['success' => true, 'member' => $u, 'memberships' => $ms]);
+            break;
+
+        case 'set_family_members':
+            // Correct a membership's family members. Saved names stay as entered (the Zeffy pull no
+            // longer changes them); {reset:true} goes back to the names given on Zeffy.
+            requireMethod('POST');
+            requireRole(['admin', 'membership_coordinator']);
+            $db  = getDB();
+            $mid = (int)($input['membership_id'] ?? 0);
+            $m   = $db->prepare("SELECT m.id, m.user_id FROM memberships m JOIN users u ON u.id=m.user_id
+                                 WHERE m.id=? AND u.account_status<>'deleted'");
+            $m->execute([$mid]);
+            $m = $m->fetch();
+            if (!$m) { echo json_encode(['success' => false, 'error' => 'That membership no longer exists.']); break; }
+            if (!empty($input['reset'])) {
+                $db->prepare("UPDATE memberships SET family_members='[]', family_source='' WHERE id=?")->execute([$mid]);
+                zeffyRefreshFamily($db, (int)$m['user_id']);
+            } else {
+                $names = [];
+                foreach ((array)($input['names'] ?? []) as $n) {
+                    $n = mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string)$n))), 0, 80);
+                    if ($n !== '' && !in_array(mb_strtolower($n), array_map('mb_strtolower', $names), true)) $names[] = $n;
+                }
+                if (count($names) > 12) { echo json_encode(['success' => false, 'error' => 'A membership can list at most 12 family members.']); break; }
+                $db->prepare("UPDATE memberships SET family_members=?, family_source='staff' WHERE id=?")
+                   ->execute([json_encode($names, JSON_UNESCAPED_UNICODE), $mid]);
+            }
+            $f = $db->prepare("SELECT family_members, family_source FROM memberships WHERE id=?");
+            $f->execute([$mid]);
+            $f = $f->fetch();
+            echo json_encode(['success' => true, 'family' => familyList($f['family_members']), 'family_source' => $f['family_source']]);
             break;
 
         case 'get_all_memberships':
@@ -2138,6 +2215,12 @@ HTML);
             $expiresAt = $input['expires_at'] ?? date('Y-m-d', strtotime('+1 year'));
             $recurring = (int)($input['is_recurring'] ?? 0);
             $notes     = trim($input['notes'] ?? '');
+            $family    = [];
+            foreach ((array)($input['family'] ?? []) as $n) {
+                $n = mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string)$n))), 0, 80);
+                if ($n !== '' && !in_array(mb_strtolower($n), array_map('mb_strtolower', $family), true)) $family[] = $n;
+            }
+            $family = array_slice($family, 0, 12);
 
             if (!$uid) { echo json_encode(['success'=>false,'error'=>'user_id required']); break; }
 
@@ -2146,12 +2229,15 @@ HTML);
                ->execute([$uid]);
 
             // Insert new membership record
-            $db->prepare("INSERT INTO memberships (user_id,tier_id,tier_name,price_paid,started_at,expires_at,is_recurring,status,notes)
-                          VALUES (?,?,?,?,?,?,?,'active',?)")
-               ->execute([$uid, $tierId ?: null, $tierName, $pricePaid, $startedAt, $expiresAt, $recurring, $notes]);
+            $db->prepare("INSERT INTO memberships (user_id,tier_id,tier_name,price_paid,started_at,expires_at,is_recurring,status,notes,
+                                                   family_members,family_source)
+                          VALUES (?,?,?,?,?,?,?,'active',?,?,?)")
+               ->execute([$uid, $tierId ?: null, $tierName, $pricePaid, $startedAt, $expiresAt, $recurring, $notes,
+                          json_encode($family, JSON_UNESCAPED_UNICODE), $family ? 'staff' : '']);
 
-            // Update user membership_status, expiry, and promote to member role
-            $db->prepare("UPDATE users SET role='member', membership_status='active', membership_expiry=? WHERE id=?")
+            // Update membership status and expiry. A non-member becomes a member; an organiser keeps their role.
+            $db->prepare("UPDATE users SET role=CASE WHEN role='non_member' THEN 'member' ELSE role END,
+                                 membership_status='active', membership_expiry=? WHERE id=?")
                ->execute([$expiresAt, $uid]);
 
             echo json_encode(['success' => true]);
@@ -2166,7 +2252,9 @@ HTML);
 
             $db->prepare("UPDATE memberships SET status='expired' WHERE user_id=? AND status='active'")
                ->execute([$uid]);
-            $db->prepare("UPDATE users SET role='non_member', membership_status='expired', membership_expiry=? WHERE id=?")
+            // A member goes back to non-member; an organiser keeps their role.
+            $db->prepare("UPDATE users SET role=CASE WHEN role='member' THEN 'non_member' ELSE role END,
+                                 membership_status='expired', membership_expiry=? WHERE id=?")
                ->execute([date('Y-m-d'), $uid]);
 
             echo json_encode(['success' => true]);
@@ -2174,11 +2262,17 @@ HTML);
 
         // ── FILE UPLOAD ──────────────────────────────────────────────────────
         case 'upload_image':
-            requireRole(['admin', 'coordinator']);
+            // Posts (social media), event pictures (cultural and sports coordinators), committee
+            // photos: the same roles that can open those editors. Membership-only coordinators can't.
+            requireRole(['admin', 'coordinator', 'social_media', 'cultural_coordinator', 'sports_coordinator']);
+            requireMethod('POST');
             if (empty($_FILES['image'])) {
-                echo json_encode(['success'=>false,'error'=>'No file uploaded']); break;
+                // An upload bigger than the server takes arrives with no file at all.
+                echo json_encode(['success'=>false,'error'=>'The picture didn\'t arrive. It may be too large: please use one under 25 MB.']); break;
             }
-            $result = handleImageUpload($_FILES['image'], $_POST['upload_dir'] ?? 'posts');
+            $dir = (string)($_POST['upload_dir'] ?? 'posts');
+            if (!in_array($dir, ['posts', 'events', 'committee', 'content', 'slideshow'], true)) $dir = 'posts';
+            $result = handleImageUpload($_FILES['image'], $dir);
             echo json_encode($result);
             break;
 
@@ -2206,11 +2300,20 @@ function handleImageUpload(array $file, string $subdir = 'posts'): array {
     $exts    = ['image/jpeg'=>'jpg','image/png'=>'png','image/gif'=>'gif','image/webp'=>'webp'];
 
     if ($file['error'] !== UPLOAD_ERR_OK) {
-        return ['success'=>false,'error'=>'Upload failed: error code '.$file['error']];
+        $why = [UPLOAD_ERR_INI_SIZE => 'The picture is too large: please use one under 25 MB.',
+                UPLOAD_ERR_FORM_SIZE => 'The picture is too large: please use one under 25 MB.',
+                UPLOAD_ERR_PARTIAL => 'The upload was interrupted. Please try again.',
+                UPLOAD_ERR_NO_FILE => 'No picture was chosen.'][$file['error']] ?? null;
+        return ['success'=>false,'error'=> $why ?? 'Upload failed: error code '.$file['error']];
     }
     $mime = mime_content_type($file['tmp_name']);
     if (!in_array($mime, $allowed)) {
-        return ['success'=>false,'error'=>'Only JPEG, PNG, GIF and WebP images allowed.'];
+        $hint = match (true) {
+            in_array($mime, ['image/heic', 'image/heif'], true) => ' This one is HEIC (the iPhone/Mac photo format): export it as JPEG first.',
+            $mime === 'application/pdf' => ' This one is a PDF: save the poster as a JPEG or PNG picture first.',
+            default => '',
+        };
+        return ['success'=>false,'error'=>'Only JPEG, PNG, GIF and WebP images allowed.' . $hint];
     }
     if ($file['size'] > 25 * 1024 * 1024) {
         return ['success'=>false,'error'=>'Image must be under 25 MB.'];

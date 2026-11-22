@@ -341,10 +341,65 @@ function zeffyResolveTier(PDO $db, array $norm): array {
 
 /**
  * Record a normalized payment against a known user: cache it in zeffy_purchases
- * and, if it's a membership purchase, activate/extend their membership.
- * Returns true if the payment activated a membership.
+ * and, if it's a membership purchase, activate/extend their membership and fill in
+ * the family members named on it. Returns true if the payment activated a membership.
  */
 function zeffyApplyPaymentToUser(PDO $db, int $userId, array $norm): bool {
+    $activated = zeffyRecordPayment($db, $userId, $norm);
+    if (zeffyIsMembershipPayment($norm)) zeffyRefreshFamily($db, $userId);
+    return $activated;
+}
+
+/**
+ * The additional family members named on a Zeffy membership payment, in order. Zeffy's
+ * membership form asks "#1 Additional Family Member Full Name" … "#4 …"; a CSV export
+ * writes the same questions with a leading space, and the API pull copies them in as-is.
+ */
+function zeffyFamilyFromRaw(array $raw): array {
+    $found = [];
+    foreach ($raw as $k => $v) {
+        if (!is_scalar($v) || !preg_match('/#\s*(\d+)\s*Additional\s+Family\s+Member\b.*Name/i', (string)$k, $m)) continue;
+        $name = trim(preg_replace('/\s+/u', ' ', strip_tags((string)$v)));
+        if ($name !== '') $found[(int)$m[1]] = mb_substr($name, 0, 80);
+    }
+    ksort($found);
+    return array_values($found);
+}
+
+/**
+ * Fill in the family members of a user's memberships (or everyone's) from their Zeffy
+ * membership payments. A membership starts on the day it was bought, so it gets the names
+ * from that day's membership payments (two plans bought the same day share one membership,
+ * and their names are combined). A list an organiser corrected (family_source 'staff') is
+ * left alone. Safe to run again at any time; returns how many memberships changed.
+ */
+function zeffyRefreshFamily(PDO $db, ?int $userId = null): int {
+    $ms = $db->prepare("SELECT id, user_id, started_at, family_members, family_source FROM memberships
+                        WHERE family_source<>'staff'" . ($userId ? " AND user_id=?" : ""));
+    $ms->execute($userId ? [$userId] : []);
+    $pay = $db->prepare("SELECT form_slug, form_title, raw_data FROM zeffy_purchases
+                         WHERE user_id=? AND substr(bought_at,1,10)=? ORDER BY bought_at, id");
+    $upd = $db->prepare("UPDATE memberships SET family_members=?, family_source='zeffy' WHERE id=?");
+    $changed = 0;
+    foreach ($ms->fetchAll() as $m) {
+        $pay->execute([$m['user_id'], $m['started_at']]);
+        $names = []; $fromZeffy = false;
+        foreach ($pay->fetchAll() as $p) {
+            if (!zeffyIsMembershipPayment($p)) continue;
+            $fromZeffy = true;
+            foreach (zeffyFamilyFromRaw(json_decode($p['raw_data'] ?: '{}', true) ?: []) as $n) {
+                if (!in_array(mb_strtolower($n), array_map('mb_strtolower', $names), true)) $names[] = $n;
+            }
+        }
+        if (!$fromZeffy) continue;   // not bought on Zeffy (activated by hand): nothing to read
+        $json = json_encode($names, JSON_UNESCAPED_UNICODE);
+        if ($json !== $m['family_members'] || $m['family_source'] !== 'zeffy') { $upd->execute([$json, $m['id']]); $changed++; }
+    }
+    return $changed;
+}
+
+/** zeffyApplyPaymentToUser without the family step. */
+function zeffyRecordPayment(PDO $db, int $userId, array $norm): bool {
     // Cache the purchase, replacing any prior copy of the same payment.
     $zid = zeffyDedupeId($norm);
     $db->prepare("DELETE FROM zeffy_purchases WHERE user_id=? AND zeffy_id=?")
@@ -640,6 +695,7 @@ function zeffyPurchaseDisplay(array $row): array {
         'buyer_email' => $pick(['email', 'buyeremail']),
         'details'     => $details,
         'quantity'    => $qty,
+        'family'      => zeffyFamilyFromRaw($raw),
     ];
 }
 
@@ -1092,6 +1148,7 @@ function zeffyApiSync(PDO $db, bool $full = false, ?array $payments = null): arr
         return ['success' => false, 'error' => 'Sync failed: ' . $e->getMessage()];
     }
 
+    $stats['family_updated'] = zeffyRefreshFamily($db);
     $stats['full'] = $full;
     putSetting('zeffy_api_last_sync', date('Y-m-d H:i:s', $started));
     if ($full) putSetting('zeffy_api_last_full', (string)$started);

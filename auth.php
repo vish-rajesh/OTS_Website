@@ -51,10 +51,27 @@ function userHasRole(array $u, array|string $roles): bool {
     return (bool) array_intersect(getUserRoles($u), (array)$roles);
 }
 
-/** Redirect to home with login prompt if not authenticated */
+/**
+ * True while answering a request to api.php. The panels read every api.php answer as JSON, so a
+ * refusal there must be JSON too: a web page (or a redirect to one) left them stuck, e.g. an image
+ * upload that said "Uploading…" for ever.
+ */
+function isApiRequest(): bool {
+    return basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) === 'api.php';
+}
+
+function apiRefuse(int $code, string $message): void {   // ends the request
+    http_response_code($code);
+    header('Content-Type: application/json');
+    echo json_encode(['success' => false, 'error' => $message]);
+    exit;
+}
+
+/** The signed-in user, or: redirect to home with the sign-in prompt (a JSON refusal from api.php). */
 function requireLogin(): array {
     $user = getCurrentUser();
     if (!$user) {
+        if (isApiRequest()) apiRefuse(401, 'You have been signed out. Please sign in again.');
         header('Location: index.php?need_login=1');
         exit;
     }
@@ -65,6 +82,7 @@ function requireLogin(): array {
 function requireRole(array|string $roles): array {
     $user = requireLogin();
     if (!userHasRole($user, $roles)) {
+        if (isApiRequest()) apiRefuse(403, 'Access Denied: you do not have permission to do that.');
         http_response_code(403);
         die('<h1>403: Access Denied</h1><p>You do not have permission to view this page.</p>');
     }
@@ -207,6 +225,24 @@ function withAuthorTitles(array $posts): array {
         $p['author_name'] = trim((string)($p['author_name'] ?? ''));
     }
     return $posts;
+}
+
+// ─── Memberships ────────────────────────────────────────────────────────────
+
+/**
+ * SQL for the id of a person's current membership: the one in force (active, or cancelled but
+ * not yet ended), else the one that ends last. Not "the newest record": renewals imported from
+ * Zeffy are often created in the same second as the year before, so creation order is a tie.
+ */
+function currentMembershipSql(string $userIdSql = 'u.id'): string {
+    return "(SELECT cm.id FROM memberships cm WHERE cm.user_id = $userIdSql
+             ORDER BY (cm.status IN ('active','cancelled')) DESC, cm.expires_at DESC, cm.id DESC LIMIT 1)";
+}
+
+/** A membership's family_members column as a list of names. */
+function familyList($json): array {
+    $list = json_decode((string)$json, true);
+    return is_array($list) ? array_values(array_filter(array_map('strval', $list), fn($n) => trim($n) !== '')) : [];
 }
 
 // ─── Deactivating accounts ──────────────────────────────────────────────────

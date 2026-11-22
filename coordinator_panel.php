@@ -28,6 +28,8 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
   <script src="<?= asset('panel_mobile.js') ?>"></script>
   <script src="<?= asset('panel_sort.js') ?>"></script>
   <script src="<?= asset('panel_confirm.js') ?>"></script>
+  <script src="<?= asset('member_details.js') ?>"></script>
+  <script src="<?= asset('panel_upload.js') ?>"></script>
   <?php if ($canSponsors): ?><script src="<?= asset('sponsors_admin.js') ?>"></script><?php endif; ?>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -200,9 +202,9 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
           <h3>Member Accounts</h3>
           <button class="btn-primary" id="newMemberAccountBtn"><i class="bi bi-plus-lg"></i> Add Member</button>
         </div>
-        <p class="section-hint">Add, edit, or deactivate member accounts. A deactivated account can't sign in, but nothing on it is deleted. Only an admin can reactivate an account, so deactivate only when you're sure.</p>
+        <p class="section-hint">Hover over a name to see the membership and family; click it for full details. Deactivated accounts can't sign in, but nothing on them is deleted. Only an admin can reactivate an account, so deactivate only when you're sure.</p>
         <div class="filter-bar" style="margin-bottom:12px">
-          <input type="text" id="memberSearch" placeholder="Search name or email…" style="width:260px" oninput="filterMembersList()"/>
+          <input type="text" id="memberSearch" placeholder="Search name, email, member ID or family…" style="width:300px" oninput="filterMembersList()"/>
           <select id="memberStatusFilter" onchange="filterMembersList()">
             <option value="">All Status</option>
             <option value="active">Active</option>
@@ -324,10 +326,10 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
         </select>
       </div>
       <div class="form-group">
-        <label>Published</label>
+        <label>Status</label>
         <select id="postPublished">
-          <option value="1">✅ Published</option>
           <option value="0">📋 Draft</option>
+          <option value="1">✅ Published</option>
         </select>
       </div>
     </div>
@@ -343,7 +345,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
         <div class="upload-zone" id="postUploadZone">
           <i class="bi bi-cloud-upload"></i>
           <p>Drag &amp; drop or click to upload</p>
-          <small>JPEG, PNG, WebP · max 8 MB</small>
+          <small>JPEG, PNG, WebP or GIF · up to 25 MB</small>
         </div>
         <input type="file" id="postImageFile" accept="image/*" style="display:none"/>
         <div class="image-preview" id="postImagePreview" style="display:none">
@@ -645,7 +647,7 @@ function openNewPost() {
   document.getElementById('postModalTitle').textContent = 'New Post';
   document.getElementById('postTitle').value = '';
   document.getElementById('postType').value = 'announcement';
-  document.getElementById('postPublished').value = '1';
+  document.getElementById('postPublished').value = '0';   // a new post starts as a draft
   document.getElementById('postImagePath').value = '';
   document.getElementById('postImagePreview').style.display = 'none';
   document.getElementById('postUploadZone').style.display = 'flex';
@@ -1027,21 +1029,17 @@ function setupUploader(zoneId, fileInputId, previewId, previewImgId, removeId, p
   removeB?.addEventListener('click', () => { pathInp.value = ''; preview.style.display='none'; zone.style.display='flex'; });
 
   async function uploadImage(file) {
-    zone.innerHTML = '<div class="upload-spinner"><i class="bi bi-arrow-repeat spin"></i> Uploading…</div>';
-    const fd = new FormData();
-    fd.append('image', file);
-    fd.append('upload_dir', uploadDir);
-    const r = await fetch('api.php?action=upload_image', { method:'POST', body: fd });
-    const d = await r.json();
+    OTSUpload.busy(zone);
+    const d = await OTSUpload.send(file, uploadDir);   // always settles: a picture or a reason
+    fileInp.value = '';                                // so choosing the same file again still uploads
     if (d.success) {
       pathInp.value    = d.path;
       previewI.src     = d.path;
       preview.style.display = 'block';
       zone.style.display    = 'none';
-      zone.innerHTML = `<i class="bi bi-cloud-upload"></i><p>Drag & drop or click to upload</p><small>JPEG, PNG, WebP · max 8 MB</small>`;
+      OTSUpload.idle(zone);
     } else {
-      zone.innerHTML = `<i class="bi bi-exclamation-triangle text-danger"></i><p>${d.error}</p>`;
-      setTimeout(() => { zone.innerHTML = '<i class="bi bi-cloud-upload"></i><p>Drag & drop or click to upload</p><small>JPEG, PNG, WebP · max 8 MB</small>'; }, 3000);
+      OTSUpload.failed(zone, d.error);
     }
   }
 }
@@ -1142,13 +1140,17 @@ async function loadMemberAccounts() {
   const d = await api('get_members_list');
   allMemberAccounts = d.users || [];
   filterMembersList();
+  // Hover a name: primary member, validity and family. Click: the full details (family can be corrected).
+  OTSMembers.bind(document.getElementById('memberAccountsTable'), id => allMemberAccounts.find(u => u.id == id),
+    { canEdit: true, onChange: () => loadMemberAccounts() });
 }
 
 function filterMembersList() {
   const q      = (document.getElementById('memberSearch')?.value || '').toLowerCase();
   const status = document.getElementById('memberStatusFilter')?.value || '';
   const list   = OTSSort.apply(allMemberAccounts.filter(u =>
-    (!q      || u.email.toLowerCase().includes(q) || (u.first_name+' '+u.last_name).toLowerCase().includes(q)) &&
+    (!q      || [u.email, u.first_name + ' ' + u.last_name, u.membership_number, ...OTSMembers.familyOf(u)]
+                  .some(v => String(v || '').toLowerCase().includes(q))) &&
     (!status || (u.account_status || 'active') === status)
   ), MEMBER_SORTS, 'memberSort');
   const el = document.getElementById('memberAccountsTable');
@@ -1171,10 +1173,11 @@ function filterMembersList() {
         ? `<button class="btn-sm btn-outline" onclick="setMaStatus(${u.id},'active')" title="Reactivate"><i class="bi bi-person-check"></i></button>`
         : `<span class="text-muted" style="font-size:.78rem" title="Only an admin can reactivate an account. The member should email admin@ottawatamilsangam.com."><i class="bi bi-lock"></i> Admin only</span>`;
     }
+    const sum = OTSMembers.summary(u);
     return `<tr style="${acct==='inactive'?'opacity:.65':''}">
-      <td><strong>${esc(u.first_name+' '+u.last_name)}</strong></td>
+      <td>${OTSMembers.nameCell(u)}</td>
       <td style="font-size:.85rem;color:var(--text-muted)">${esc(u.email)}</td>
-      <td><span style="font-size:.8rem;padding:2px 8px;border-radius:99px;background:#e0f2fe;color:#0369a1">${esc(u.membership_status||'none')}</span></td>
+      <td><span class="mem-status-pill mem-status-pill-${esc(sum.status)}">${esc(sum.status)}</span>${sum.status !== 'none' ? `<span class="status-when">${esc(OTSMembers.validity(sum))}</span>` : ''}${sum.plan ? `<span class="status-when">${esc(sum.plan)}</span>` : ''}</td>
       <td><span style="font-size:.8rem;padding:2px 8px;border-radius:99px;${acctBg}">${acct === 'inactive' ? 'DEACTIVATED' : 'ACTIVE'}</span>${acct==='inactive'?`<span class="status-when">${esc(statusWhen(u))}</span>`:''}</td>
       <td class="action-btns">
         <button class="btn-sm btn-outline" onclick="openEditMa(${u.id})"><i class="bi bi-pencil"></i></button>

@@ -18,6 +18,8 @@ $user = requireRole('admin');
   <script src="<?= asset('panel_mobile.js') ?>"></script>
   <script src="<?= asset('panel_sort.js') ?>"></script>
   <script src="<?= asset('panel_confirm.js') ?>"></script>
+  <script src="<?= asset('member_details.js') ?>"></script>
+  <script src="<?= asset('panel_upload.js') ?>"></script>
   <script src="<?= asset('sponsors_admin.js') ?>"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link
@@ -445,7 +447,7 @@ $user = requireRole('admin');
           <div class="panel-card-header">
             <h3>Membership Management</h3>
             <div class="filter-bar">
-              <input type="text" id="memSearch" placeholder="Search name, email or member ID…" style="width:250px"
+              <input type="text" id="memSearch" placeholder="Search name, email, member ID or family…" style="width:290px"
                 oninput="filterMemberships()" />
               <select id="memStatusFilter" onchange="filterMemberships()">
                 <option value="">All Status</option>
@@ -462,8 +464,9 @@ $user = requireRole('admin');
               </select>
             </div>
           </div>
-          <p class="section-hint">Activate memberships for users who have purchased externally. Set their plan, price
-            paid, and expiry date.</p>
+          <p class="section-hint">Hover over a name to see the primary member, how long the membership is valid and the
+            family members; click it for full details and to correct family names. Activate memberships for people who paid
+            outside Zeffy.</p>
           <div id="membershipsTable">
             <p class="loading-text">Loading…</p>
           </div>
@@ -713,7 +716,7 @@ $user = requireRole('admin');
           <div class="panel-card-header">
             <h3>Zeffy Purchases</h3>
             <div class="filter-bar">
-              <input type="text" id="zsSearch" placeholder="Search name or email…" style="width:220px" />
+              <input type="text" id="zsSearch" placeholder="Search name, email or family…" style="width:240px" />
               <select id="zsEventFilter" style="max-width:260px">
                 <option value="">All Events</option>
               </select>
@@ -819,7 +822,7 @@ $user = requireRole('admin');
         <label>Event Image</label>
         <div class="image-uploader">
           <div class="upload-zone" id="evUploadZone"><i class="bi bi-cloud-upload"></i>
-            <p>Drag &amp; drop or click</p><small>JPEG, PNG, WebP · max 8 MB</small>
+            <p>Drag &amp; drop or click</p><small>JPEG, PNG, WebP or GIF · up to 25 MB</small>
           </div>
           <input type="file" id="evImageFile" accept="image/*" style="display:none" />
           <div class="image-preview" id="evImagePreview" style="display:none">
@@ -982,8 +985,8 @@ $user = requireRole('admin');
             <option value="event">🎉 Event Update</option>
           </select></div>
         <div class="form-group"><label>Status</label><select id="postPublished">
-            <option value="1">✅ Published</option>
             <option value="0">📋 Draft</option>
+            <option value="1">✅ Published</option>
           </select></div>
       </div>
       <div class="form-group"><label>Content</label>
@@ -993,7 +996,7 @@ $user = requireRole('admin');
         <label>Featured Image</label>
         <div class="image-uploader">
           <div class="upload-zone" id="postUploadZone"><i class="bi bi-cloud-upload"></i>
-            <p>Drag &amp; drop or click</p><small>JPEG, PNG, WebP · max 8 MB</small>
+            <p>Drag &amp; drop or click</p><small>JPEG, PNG, WebP or GIF · up to 25 MB</small>
           </div>
           <input type="file" id="postImageFile" accept="image/*" style="display:none" />
           <div class="image-preview" id="postImagePreview" style="display:none"><img id="postPreviewImg" src=""
@@ -1231,6 +1234,10 @@ $user = requireRole('admin');
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:500;margin:0">
           <input type="checkbox" id="activateMemRecurring" style="width:16px;height:16px" /> Auto-Renew / Recurring
         </label>
+      </div>
+      <div class="form-group">
+        <label>Additional family members <small>(optional, one name per line, not including the person above)</small></label>
+        <textarea id="activateMemFamily" rows="3" placeholder="e.g.&#10;Priya Kumar&#10;Arun Kumar"></textarea>
       </div>
       <div class="form-group">
         <label>Notes <small>(internal)</small></label>
@@ -2038,7 +2045,7 @@ $user = requireRole('admin');
     document.getElementById('postModalTitle').textContent = 'New Post';
     document.getElementById('postTitle').value = '';
     document.getElementById('postType').value = 'announcement';
-    document.getElementById('postPublished').value = '1';
+    document.getElementById('postPublished').value = '0';   // a new post starts as a draft
     document.getElementById('postImagePath').value = '';
     document.getElementById('postImagePreview').style.display = 'none';
     document.getElementById('postUploadZone').style.display = 'flex';
@@ -3407,7 +3414,7 @@ $user = requireRole('admin');
     const ev = document.getElementById('zsEventFilter')?.value || '';
     const acct = document.getElementById('zsAccountFilter')?.value || '';
     return OTSSort.apply(allZeffySales.filter(p =>
-      (!search || ((p.buyer_name || '') + ' ' + (p.buyer_email || '')).toLowerCase().includes(search)) &&
+      (!search || [p.buyer_name, p.buyer_email, ...(p.family || [])].some(v => String(v || '').toLowerCase().includes(search))) &&
       (!ev || p.event === ev) &&
       (!acct || (acct === 'yes') === !!p.has_account)
     ), ZS_SORTS, 'zsSort');
@@ -3442,7 +3449,7 @@ $user = requireRole('admin');
     <tbody>${rows.map(p => `<tr>
       <td><strong>${esc(p.buyer_name || '-')}</strong><br><small>${esc(p.buyer_email)}</small></td>
       <td>${esc(p.event)}</td>
-      <td>${esc(p.details || '-')}</td>
+      <td>${esc(p.details || '-')}${p.family && p.family.length ? `<br><small class="text-muted"><i class="bi bi-people"></i> Family: ${p.family.map(esc).join(', ')}</small>` : ''}</td>
       <td>${p.quantity}</td>
       <td>${money(p.amount || 0)}</td>
       <td style="white-space:nowrap">${esc(p.bought_at?.slice(0,10) || '-')}</td>
@@ -3465,9 +3472,9 @@ $user = requireRole('admin');
       if (/^[=+\-@]/.test(s)) s = "'" + s;
       return '"' + s.replace(/"/g, '""') + '"';
     };
-    const header = ['Date', 'Event', 'Buyer Name', 'Email', 'Tickets', 'Quantity', 'Amount', 'Currency', 'Status', 'Site Account'];
+    const header = ['Date', 'Event', 'Buyer Name', 'Email', 'Tickets', 'Family Members', 'Quantity', 'Amount', 'Currency', 'Status', 'Site Account'];
     const lines = [header.map(cell).join(',')].concat(rows.map(p => [
-      p.bought_at?.slice(0,10) || '', p.event, p.buyer_name, p.buyer_email, p.details,
+      p.bought_at?.slice(0,10) || '', p.event, p.buyer_name, p.buyer_email, p.details, (p.family || []).join('; '),
       p.quantity, (p.amount || 0).toFixed(2), p.currency, p.status, p.has_account ? 'Yes' : 'No'
     ].map(cell).join(',')));
     const ev = document.getElementById('zsEventFilter')?.value || 'all-events';
@@ -3810,12 +3817,13 @@ $user = requireRole('admin');
   function renderMembershipsTable() {
     const search = (document.getElementById('memSearch')?.value || '').toLowerCase();
     const statusFilter = document.getElementById('memStatusFilter')?.value || '';
-    let users = allUsers.filter(u => u.role === 'member' || u.role === 'non_member');
+    // Members and non-members, plus organisers who have (or had) a membership.
+    let users = allUsers.filter(u => [u.role].concat(safeParseRoles(u.extra_roles)).some(r => r === 'member' || r === 'non_member')
+      || (u.membership_status || 'none') !== 'none' || u.cur_membership_id);
 
     if (search) users = users.filter(u =>
-      (u.first_name + ' ' + u.last_name).toLowerCase().includes(search) ||
-      (u.email || '').toLowerCase().includes(search) ||
-      (u.membership_number || '').toLowerCase().includes(search)
+      [u.first_name + ' ' + u.last_name, u.email, u.membership_number, ...OTSMembers.familyOf(u)]
+        .some(v => String(v || '').toLowerCase().includes(search))
     );
     if (statusFilter) users = users.filter(u => (u.membership_status || 'none') === statusFilter);
     users = OTSSort.apply(users, MEM_SORTS, 'memSort');
@@ -3827,14 +3835,15 @@ $user = requireRole('admin');
     }
 
     el.innerHTML = `<table class="data-table">
-    <thead><tr><th>Member</th><th>Email</th><th>Member ID</th><th>Status</th><th>Expiry</th><th>Actions</th></tr></thead>
+    <thead><tr><th>Member</th><th>Email</th><th>Member ID</th><th>Plan</th><th>Status</th><th>Expiry</th><th>Actions</th></tr></thead>
     <tbody>${users.map(u => {
       const status = u.membership_status || 'none';
       const isActive = status === 'active';
       return `<tr>
-        <td><strong>${esc(u.first_name + ' ' + u.last_name)}</strong></td>
+        <td>${OTSMembers.nameCell(u)}</td>
         <td>${esc(u.email)}</td>
         <td><small>${esc(u.membership_number || '-')}</small></td>
+        <td><small>${esc(u.cur_plan || '-')}</small></td>
         <td><span class="mem-status-pill mem-status-pill-${status}">${status}</span></td>
         <td>${u.membership_expiry || '-'}</td>
         <td style="display:flex;gap:6px;flex-wrap:wrap">
@@ -3846,6 +3855,8 @@ $user = requireRole('admin');
       </tr>`;
     }).join('')}</tbody></table>
     <p class="table-footer">${users.length} user${users.length !== 1 ? 's' : ''}</p>`;
+    OTSMembers.bind(el, id => allUsers.find(u => u.id == id),
+      { canEdit: true, onChange: () => { allUsers = []; allMembershipHistory = []; loadMemberships(); } });
   }
 
   function renderMembershipHistory() {
@@ -3855,10 +3866,11 @@ $user = requireRole('admin');
       return;
     }
     el.innerHTML = `<table class="data-table">
-    <thead><tr><th>Member</th><th>Plan</th><th>Price Paid</th><th>Started</th><th>Expires</th><th>Recurring</th><th>Status</th><th>Notes</th></tr></thead>
+    <thead><tr><th>Member</th><th>Plan</th><th>Family members</th><th>Price Paid</th><th>Started</th><th>Expires</th><th>Recurring</th><th>Status</th><th>Notes</th></tr></thead>
     <tbody>${OTSSort.apply(allMembershipHistory, MEM_HIST_SORTS, 'memHistSort').map(m => `<tr>
       <td><strong>${esc(m.member_name)}</strong><br><small>${esc(m.member_email)}</small></td>
       <td>${esc(m.tier_name || 'Standard')}</td>
+      <td><small>${OTSMembers.familyOf({ cur_family: m.family_members }).map(esc).join('<br>') || '-'}</small></td>
       <td>$${parseFloat(m.price_paid||0).toFixed(2)}</td>
       <td>${m.started_at || '-'}</td>
       <td>${m.expires_at || '-'}</td>
@@ -3881,6 +3893,9 @@ $user = requireRole('admin');
     document.getElementById('activateMemExpiry').value = nextYear;
     document.getElementById('activateMemPrice').value = '';
     document.getElementById('activateMemNotes').value = '';
+    // A renewal starts with the family from the current membership (they can be changed here).
+    const renewing = allUsers.find(u => u.id == userId);
+    document.getElementById('activateMemFamily').value = isRenewal && renewing ? OTSMembers.familyOf(renewing).join('\n') : '';
     document.getElementById('activateMemRecurring').checked = false;
     openModal('activateMemModal');
   }
@@ -3910,6 +3925,7 @@ $user = requireRole('admin');
       expires_at: document.getElementById('activateMemExpiry').value,
       is_recurring: document.getElementById('activateMemRecurring').checked ? 1 : 0,
       notes: document.getElementById('activateMemNotes').value,
+      family: document.getElementById('activateMemFamily').value.split('\n').map(n => n.trim()).filter(Boolean),
     };
     if (!data.expires_at) {
       alert('Please set an expiry date.');
@@ -3968,23 +3984,18 @@ $user = requireRole('admin');
       zone.style.display = 'flex';
     });
     async function doUpload(f) {
-      zone.innerHTML = '<div class="upload-spinner"><i class="bi bi-arrow-repeat spin"></i> Uploading…</div>';
-      const fd = new FormData();
-      fd.append('image', f);
-      fd.append('upload_dir', dir);
-      const r = await fetch('api.php?action=upload_image', {
-        method: 'POST',
-        body: fd
-      });
-      const d = await r.json();
+      OTSUpload.busy(zone);
+      const d = await OTSUpload.send(f, dir);   // always settles: a picture or a reason
+      file.value = '';                          // so choosing the same file again still uploads
       if (d.success) {
         path.value = d.path;
         prevImg.src = d.path;
         prev.style.display = 'block';
         zone.style.display = 'none';
+        OTSUpload.idle(zone);
+      } else {
+        OTSUpload.failed(zone, d.error);
       }
-      zone.innerHTML =
-        '<i class="bi bi-cloud-upload"></i><p>Drag & drop or click</p><small>JPEG, PNG, WebP · max 8 MB</small>';
     }
   }
 

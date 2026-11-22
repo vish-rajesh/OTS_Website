@@ -66,12 +66,31 @@
 }
 .post-card-body p { margin: 0 0 8px; color: inherit; }
 .post-card-body p:last-child { margin-bottom: 0; }
-.post-card-img {
-  width: 100%;
-  max-height: 340px;
-  object-fit: cover;
-  border-radius: 8px;
+/* The whole picture: a tall poster isn't cropped. It sits on a blurred copy of itself and opens full size. */
+.post-card-img-link {
+  position: relative;
+  display: block;
   margin-top: 16px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #efe5cf;
+}
+.post-card-img-link::before {
+  content: "";
+  position: absolute;
+  inset: -30px;
+  background: var(--post-img, none) center / cover no-repeat;
+  filter: blur(22px) saturate(1.15);
+  opacity: .6;
+}
+.post-card-img {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  max-height: 720px;
+  width: auto;
+  height: auto;
+  margin: 0 auto;
 }
 </style>
 
@@ -101,12 +120,13 @@
         <div class="post-card-header">
           <div>
             <h2 class="post-card-title">${esc(post.title)}</h2>
-            <div class="post-card-meta">${date}${post.author_name ? ' · ' + esc(post.author_name) + (post.author_title ? ', ' + esc(post.author_title) : '') : ''}</div>
+            <div class="post-card-meta">${date}</div>
           </div>
           <span class="post-type-badge">${esc(typeLabel)}</span>
         </div>
         ${post.content ? `<div class="post-card-body">${post.content}</div>` : ''}
-        ${imgSrc(post.image_path) ? `<img class="post-card-img" src="${esc(imgSrc(post.image_path))}" alt="${esc(post.title)}" loading="lazy" onerror="this.remove()">` : ''}
+        ${imgSrc(post.image_path) ? `<a class="post-card-img-link" href="${esc(imgSrc(post.image_path))}" target="_blank" rel="noopener" title="Open the full picture"
+            style="--post-img:url('${esc(cssUrl(imgSrc(post.image_path)))}')"><img class="post-card-img" src="${esc(imgSrc(post.image_path))}" alt="${esc(post.title)}" loading="lazy" onerror="this.parentNode.remove()"></a>` : ''}
       `;
       container.appendChild(card);
     });
@@ -127,6 +147,8 @@
     if (!p || p.includes(':')) return '';   // nothing, or some other kind of address
     return p.includes('/') ? p : 'assets/' + p;
   }
+  // Only plain URL characters go into the CSS background (anything else: no blurred backdrop).
+  function cssUrl(u) { return /^[A-Za-z0-9_\-./:~%]+$/.test(u) ? u : ''; }
 })();
 </script>
 

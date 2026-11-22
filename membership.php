@@ -65,6 +65,7 @@ async function loadMyMembership() {
       <div class="mem-detail-item"><label>Started</label><strong>${m.started_at||'-'}</strong></div>
       <div class="mem-detail-item"><label>Expires</label><strong>${m.expires_at||'-'}</strong></div>
     </div>
+    ${(m.family || []).length ? `<p style="font-size:.9rem;color:#374151;margin-top:14px"><i class="bi bi-people"></i> Also covers: ${m.family.map(esc).join(', ')}</p>` : ''}
     <p style="font-size:.85rem;color:#6b7280;margin-top:16px"><i class="bi bi-info-circle"></i> To renew or cancel your membership, visit <a href="https://www.zeffy.com" target="_blank" style="color:#d4a73a">Zeffy</a> or contact us at <a href="mailto:admin@ottawatamilsangam.com" style="color:#d4a73a">admin@ottawatamilsangam.com</a>.</p>`;
 }
 

@@ -148,6 +148,10 @@ $isMember = isActiveMember($user);
         </div>
         <button class="btn-primary" id="saveProfile">Save Changes</button>
       </div>
+      <div class="panel-card" id="familyCard" style="max-width:560px;display:none">
+        <h3>Family Members</h3>
+        <div id="familyCardBody"></div>
+      </div>
       <?php if (!isAdmin($user)): ?>
       <div class="panel-card danger-card" style="max-width:560px">
         <h3>Deactivate Account</h3>
@@ -225,6 +229,7 @@ document.querySelectorAll('.sidebar-link[data-tab]').forEach(link => {
     if (tab === 'tickets')    loadTickets();
     if (tab === 'events')     loadEvents();
     if (tab === 'membership') loadMembership();
+    if (tab === 'profile')    loadFamilyCard();
   });
 });
 
@@ -432,11 +437,14 @@ async function loadMembership() {
     return;
   }
 
+  // The membership in force (not simply the newest record), with the family on it.
   const m = d.membership;
-
+  const ended = !['active', 'cancelled'].includes(m.status);
   el.innerHTML = `
     <div class="mem-status-row">
-      <span class="mem-status-badge active"><i class="bi bi-award"></i> Active Member</span>
+      ${ended
+        ? `<span class="mem-status-badge" style="background:#fef2f2;color:#991b1b;border:1.5px solid #fecaca"><i class="bi bi-calendar-x"></i> Membership ended</span>`
+        : `<span class="mem-status-badge active"><i class="bi bi-award"></i> Active Member</span>`}
     </div>
     <div class="mem-detail-grid">
       <div class="mem-detail-item">
@@ -449,14 +457,43 @@ async function loadMembership() {
       </div>
       <div class="mem-detail-item">
         <label>Started</label>
-        <strong>${m.started_at || '-'}</strong>
+        <strong>${esc(m.started_at || '-')}</strong>
       </div>
       <div class="mem-detail-item">
-        <label>Expires</label>
-        <strong>${m.expires_at || '-'}</strong>
+        <label>${ended ? 'Ended' : 'Expires'}</label>
+        <strong>${esc(m.expires_at || '-')}</strong>
       </div>
     </div>
+    <div class="mem-family">
+      <h4 style="margin:22px 0 4px">Who this membership covers</h4>
+      ${familyListHtml(d.primary, m.family)}
+    </div>
+    ${(d.history || []).length ? `<div class="mem-history"><h4>Earlier memberships</h4>
+      <table class="data-table"><thead><tr><th>Plan</th><th>Started</th><th>Ended</th><th>Family members</th></tr></thead>
+      <tbody>${d.history.map(h => `<tr><td>${esc(h.tier_name || 'Membership')}</td><td>${esc(h.started_at || '-')}</td><td>${esc(h.expires_at || '-')}</td>
+        <td>${h.family.length ? h.family.map(esc).join(', ') : '-'}</td></tr>`).join('')}</tbody></table></div>` : ''}
     <p style="font-size:.85rem;color:#6b7280;margin-top:16px"><i class="bi bi-info-circle"></i> To renew or cancel your membership, visit <a href="https://www.zeffy.com" target="_blank" style="color:var(--gold,#d4a73a)">Zeffy</a> or contact us at <a href="mailto:admin@ottawatamilsangam.com" style="color:var(--gold,#d4a73a)">admin@ottawatamilsangam.com</a>.</p>`;
+}
+
+// You (the primary member) and the additional family members named when the membership was bought.
+function familyListHtml(primary, family) {
+  const initial = n => esc((String(n).trim()[0] || '?').toUpperCase());
+  return `<ul class="family-list">
+      <li><span class="fam-avatar">${initial(primary)}</span><strong>${esc(primary)}</strong><small>Primary member (you)</small></li>
+      ${(family || []).map(n => `<li><span class="fam-avatar">${initial(n)}</span>${esc(n)}<small>Family member</small></li>`).join('')}
+    </ul>
+    ${(family || []).length ? '' : '<p class="family-note">No additional family members are listed on this membership.</p>'}
+    <p class="family-note">Family members come from your Zeffy membership form. If a name is missing or wrong, email
+      <a href="mailto:admin@ottawatamilsangam.com" style="color:var(--gold,#d4a73a)">admin@ottawatamilsangam.com</a> and we'll correct it.</p>`;
+}
+
+async function loadFamilyCard() {
+  const card = document.getElementById('familyCard');
+  if (!card) return;
+  const d = await api('get_my_membership');
+  if (!d.success || !d.membership) { card.style.display = 'none'; return; }
+  document.getElementById('familyCardBody').innerHTML = familyListHtml(d.primary, d.membership.family);
+  card.style.display = '';
 }
 
 

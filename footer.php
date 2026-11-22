@@ -36,8 +36,6 @@ try { $footerSponsors = sponsorsShown(getDB()); } catch (Throwable $e) { error_l
         <?php endforeach; ?>
       </ul>
     </div>
-    <button type="button" class="sponsor-bar-toggle" id="sponsorBarToggle" aria-expanded="true" aria-controls="sponsorBar"
-            aria-label="Hide sponsors" title="Hide sponsors"><i class="bi bi-x-lg"></i></button>
   </div>
 </aside>
 <script src="<?= asset('sponsor_strip.js') ?>" defer></script>
@@ -47,7 +45,7 @@ try { $footerSponsors = sponsorsShown(getDB()); } catch (Throwable $e) { error_l
   <div class="container footer-inner">
     <div class="footer-brand">
       <img src="assets/ots_logo.png" alt="OTS Logo" class="footer-logo" onerror="this.style.display='none'" />
-      <p class="footer-tagline">Celebrating Tamil culture &amp; heritage in Ottawa since 2015.</p>
+      <p class="footer-tagline">Celebrating Tamil culture &amp; heritage in Ottawa since 1996.</p>
     </div>
 
     <div class="footer-links">

@@ -394,6 +394,14 @@ function _initSchema(PDO $db): void {
     //   'deleted'  deleted by an admin. Only the row and its member ID remain (shown as "Deleted
     //              account"), so the number is never reused; the person's details and records are gone.
     try { $db->exec("ALTER TABLE users ADD COLUMN account_status TEXT NOT NULL DEFAULT 'active'"); } catch (PDOException) {}
+    // A membership's additional family members (the account holder is the primary member), as a
+    // JSON list of names. family_source: 'zeffy' = read from the Zeffy membership form's
+    // "#1 Additional Family Member Full Name"… answers and kept up to date by every pull;
+    // 'staff' = entered or corrected by an admin or the membership coordinator (Zeffy no longer
+    // overwrites it); '' = nothing recorded.
+    try { $db->exec("ALTER TABLE memberships ADD COLUMN family_members TEXT NOT NULL DEFAULT '[]'"); } catch (PDOException) {}
+    try { $db->exec("ALTER TABLE memberships ADD COLUMN family_source TEXT NOT NULL DEFAULT ''"); } catch (PDOException) {}
+
     // When the account was last deactivated, reactivated or deleted, and by whom (a users.id).
     try { $db->exec("ALTER TABLE users ADD COLUMN status_changed_at DATETIME"); } catch (PDOException) {}
     try { $db->exec("ALTER TABLE users ADD COLUMN status_changed_by INTEGER"); } catch (PDOException) {}
