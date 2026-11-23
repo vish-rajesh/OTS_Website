@@ -155,9 +155,12 @@ try {
             $db->exec("UPDATE events SET is_upcoming=0 WHERE is_upcoming=1 AND event_date IS NOT NULL AND event_date < date('now')");
             // Also restore any that have a future date but were incorrectly marked past
             $db->exec("UPDATE events SET is_upcoming=1 WHERE is_upcoming=0 AND event_date IS NOT NULL AND event_date >= date('now')");
-            $published = isset($_GET['all']) && isAdmin() ? '' : 'WHERE is_published=1';
-            $upcoming  = isset($_GET['upcoming']) ? " AND is_upcoming=1" : '';
-            $rows = $db->query("SELECT * FROM events $published $upcoming ORDER BY event_date ASC")->fetchAll();
+            // Hidden events too for the people who work on events, so they can finish and publish them.
+            $where = [];
+            if (!(isset($_GET['all']) && isEventCoordinator())) $where[] = 'is_published=1';
+            if (isset($_GET['upcoming']))                        $where[] = 'is_upcoming=1';
+            $where = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+            $rows = $db->query("SELECT * FROM events $where ORDER BY event_date ASC")->fetchAll();
             echo json_encode(['success' => true, 'events' => $rows]);
             break;
 
@@ -475,7 +478,7 @@ try {
 
         case 'add_event_media':
             requireMethod('POST');
-            requireRole(['admin', 'coordinator', 'cultural_coordinator', 'sports_coordinator']);
+            requireRole(EVENT_MANAGE_ROLES);
             $db      = getDB();
             $eventId = (int)($input['event_id'] ?? 0);
             $url     = trim($input['url'] ?? '');
@@ -919,74 +922,45 @@ HTML);
 
         case 'create_event':
             requireMethod('POST');
-            requireRole(['admin', 'coordinator', 'cultural_coordinator', 'sports_coordinator']);
-            $user = getCurrentUser();
+            // Adding an event means setting its date, place and prices: admins and Social Media.
+            $user = requireRole(EVENT_FULL_EDIT_ROLES);
             $db   = getDB();
+            $ev   = eventDetailsFromInput($input);
+            if (isset($ev['error'])) { echo json_encode(['success' => false, 'error' => $ev['error']]); break; }
             $ins  = $db->prepare(
                 "INSERT INTO events (title,title_tamil,description,event_date,event_time,event_end_time,location,image_path,ticket_url,member_price,regular_price,is_upcoming,is_published,created_by)
                  VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
             );
-            $eventDate  = trim($input['event_date'] ?? '');
-            // Auto-derive is_upcoming from date; if no date, default to upcoming
-            $isUpcoming = $eventDate
-                ? (strtotime($eventDate) >= strtotime(date('Y-m-d')) ? 1 : 0)
-                : 1;
-            $ins->execute([
-                trim($input['title'] ?? ''),
-                trim($input['title_tamil'] ?? ''),
-                $input['description'] ?? '',
-                $eventDate ?: null,
-                $input['event_time'] ?? '',
-                $input['event_end_time'] ?? '',
-                trim($input['location'] ?? ''),
-                $input['image_path'] ?? '',
-                $input['ticket_url'] ?? '',
-                (float)($input['member_price'] ?? 0),
-                (float)($input['regular_price'] ?? 0),
-                $isUpcoming,
-                (int)($input['is_published'] ?? 1),
-                $user['id'],
-            ]);
+            $ins->execute([...array_values($ev), $user['id']]);
             echo json_encode(['success' => true, 'id' => $db->lastInsertId()]);
             break;
 
         case 'update_event':
             requireMethod('POST');
-            requireRole(['admin', 'coordinator', 'cultural_coordinator', 'sports_coordinator']);
-            $user = getCurrentUser();
+            $user = requireRole(EVENT_MANAGE_ROLES);
             $db   = getDB();
             $id   = (int)($input['id'] ?? 0);
+            $st   = $db->prepare("SELECT * FROM events WHERE id=?");
+            $st->execute([$id]);
+            $current = $st->fetch();
+            if (!$current) { echo json_encode(['success' => false, 'error' => 'That event no longer exists.']); break; }
 
-            // Coordinators can only edit description & image; admins can edit everything
-            if (in_array($user['role'], ['coordinator', 'cultural_coordinator', 'sports_coordinator'], true)) {
-                $upd = $db->prepare("UPDATE events SET description=?,image_path=?,updated_at=CURRENT_TIMESTAMP WHERE id=?");
-                $upd->execute([$input['description'] ?? '', $input['image_path'] ?? '', $id]);
+            if (!userHasRole($user, EVENT_FULL_EDIT_ROLES)) {
+                // The other event organisers change only the description and picture.
+                $db->prepare("UPDATE events SET description=?,image_path=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+                   ->execute([
+                       (string)($input['description'] ?? $current['description'] ?? ''),
+                       (string)($input['image_path'] ?? $current['image_path'] ?? ''),
+                       $id,
+                   ]);
             } else {
-                $upd = $db->prepare(
+                $ev = eventDetailsFromInput($input, $current);
+                if (isset($ev['error'])) { echo json_encode(['success' => false, 'error' => $ev['error']]); break; }
+                $db->prepare(
                     "UPDATE events SET title=?,title_tamil=?,description=?,event_date=?,event_time=?,event_end_time=?,
                      location=?,image_path=?,ticket_url=?,member_price=?,regular_price=?,is_upcoming=?,is_published=?,updated_at=CURRENT_TIMESTAMP
                      WHERE id=?"
-                );
-                $evDate2    = trim($input['event_date'] ?? '');
-                $isUpcoming2 = $evDate2
-                    ? (strtotime($evDate2) >= strtotime(date('Y-m-d')) ? 1 : 0)
-                    : (int)($input['is_upcoming'] ?? 1);
-                $upd->execute([
-                    trim($input['title'] ?? ''),
-                    trim($input['title_tamil'] ?? ''),
-                    $input['description'] ?? '',
-                    $evDate2 ?: null,
-                    $input['event_time'] ?? '',
-                    $input['event_end_time'] ?? '',
-                    trim($input['location'] ?? ''),
-                    $input['image_path'] ?? '',
-                    $input['ticket_url'] ?? '',
-                    (float)($input['member_price'] ?? 0),
-                    (float)($input['regular_price'] ?? 0),
-                    $isUpcoming2,
-                    (int)($input['is_published'] ?? 1),
-                    $id,
-                ]);
+                )->execute([...array_values($ev), $id]);
             }
             echo json_encode(['success' => true]);
             break;
@@ -1086,7 +1060,7 @@ HTML);
 
         // ── EVENT PHOTOS (coordinator/admin write) ───────────────────────────
         case 'upload_event_photo':
-            requireRole(['admin', 'coordinator', 'cultural_coordinator', 'sports_coordinator']);
+            requireRole(EVENT_MANAGE_ROLES);
             $eventId = (int)($_POST['event_id'] ?? 0);
             if (!$eventId) { echo json_encode(['success'=>false,'error'=>'event_id required']); break; }
             if (empty($_FILES['photo'])) { echo json_encode(['success'=>false,'error'=>'No file uploaded']); break; }
@@ -1118,7 +1092,7 @@ HTML);
 
         case 'delete_event_photo':
             requireMethod('POST');
-            requireRole(['admin', 'coordinator', 'cultural_coordinator', 'sports_coordinator']);
+            requireRole(EVENT_MANAGE_ROLES);
             $photoId = (int)($input['id'] ?? 0);
             if (!$photoId) { echo json_encode(['success'=>false,'error'=>'id required']); break; }
 
@@ -1139,7 +1113,7 @@ HTML);
 
         case 'reorder_event_photos':
             requireMethod('POST');
-            requireRole(['admin', 'coordinator', 'cultural_coordinator', 'sports_coordinator']);
+            requireRole(EVENT_MANAGE_ROLES);
             $items = $input['items'] ?? [];
             if (!is_array($items)) { echo json_encode(['success'=>false,'error'=>'items must be array']); break; }
 
@@ -1155,7 +1129,7 @@ HTML);
 
         case 'update_photo_caption':
             requireMethod('POST');
-            requireRole(['admin', 'coordinator', 'cultural_coordinator', 'sports_coordinator']);
+            requireRole(EVENT_MANAGE_ROLES);
             $photoId = (int)($input['id'] ?? 0);
             $caption = trim($input['caption'] ?? '');
             if (!$photoId) { echo json_encode(['success'=>false,'error'=>'id required']); break; }
@@ -2286,6 +2260,51 @@ HTML);
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
+
+/**
+ * An event's details from a create_event / update_event request, cleaned and checked, in the
+ * column order of those two queries. A field the request leaves out keeps its value from $current
+ * (the event as saved), so a form that sends only some fields can't blank the others.
+ * Returns ['error' => message] when something needs fixing.
+ */
+function eventDetailsFromInput(array $input, array $current = []): array {
+    $get = fn(string $k, $default = '') => array_key_exists($k, $input) ? $input[$k] : ($current[$k] ?? $default);
+
+    $title = trim((string)$get('title'));
+    if ($title === '') return ['error' => 'Please give the event a title.'];
+    $date = trim((string)$get('event_date'));
+    if ($date !== '' && !(preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) && strtotime($date))) {
+        return ['error' => 'Please pick the date from the calendar.'];
+    }
+    // The ticket link becomes a button on the event page, so only real web addresses.
+    $ticket = trim((string)$get('ticket_url'));
+    if ($ticket !== '' && !(preg_match('#^https?://#i', $ticket) && filter_var($ticket, FILTER_VALIDATE_URL))) {
+        return ['error' => 'The ticket link must be a full web address starting with https://'];
+    }
+    $prices = [];
+    foreach (['member_price', 'regular_price'] as $k) {
+        $p = $get($k, 0);
+        if ($p === '' || $p === null) $p = 0;
+        if (!is_numeric($p) || $p < 0) return ['error' => 'Prices must be numbers (0 or more).'];
+        $prices[$k] = round((float)$p, 2);
+    }
+    return [
+        'title'          => $title,
+        'title_tamil'    => trim((string)$get('title_tamil')),
+        'description'    => (string)$get('description'),
+        'event_date'     => $date === '' ? null : $date,
+        'event_time'     => trim((string)$get('event_time')),
+        'event_end_time' => trim((string)$get('event_end_time')),
+        'location'       => trim((string)$get('location')),
+        'image_path'     => (string)$get('image_path'),
+        'ticket_url'     => $ticket,
+        'member_price'   => $prices['member_price'],
+        'regular_price'  => $prices['regular_price'],
+        // Upcoming follows the date; an event with no date yet counts as upcoming unless set otherwise.
+        'is_upcoming'    => $date !== '' ? (int)(strtotime($date) >= strtotime(date('Y-m-d'))) : (int)$get('is_upcoming', 1),
+        'is_published'   => (int)$get('is_published', 1) ? 1 : 0,
+    ];
+}
 
 function requireMethod(string $method): void {
     if ($_SERVER['REQUEST_METHOD'] !== $method) {

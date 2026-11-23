@@ -771,7 +771,7 @@ $user = requireRole('admin');
           <input type="text" id="evTitleTamil" placeholder="நிகழ்வு தலைப்பு" />
         </div>
       </div>
-      <div class="form-row">
+      <div class="form-row form-row-3">
         <div class="form-group">
           <label>Date</label>
           <input type="date" id="evDate" />

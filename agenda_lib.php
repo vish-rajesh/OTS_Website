@@ -18,7 +18,7 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/auth.php';
 
 const AGENDA_MAX_IMAGES   = 20;
-const AGENDA_MANAGE_ROLES = ['admin', 'coordinator', 'cultural_coordinator', 'sports_coordinator'];
+const AGENDA_MANAGE_ROLES = EVENT_MANAGE_ROLES; // the people who work on events (auth.php)
 
 /** Public address of an event's agenda page, or the main agenda when $eventId is null. */
 function agendaUrl(?int $eventId = null): string {

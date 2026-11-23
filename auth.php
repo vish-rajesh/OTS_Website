@@ -119,11 +119,15 @@ function isMembershipCoordinator(?array $user = null): bool {
     return $u && userHasRole($u, ['membership_coordinator', 'admin']);
 }
 
+/** Who works on events in the panels: edit them, add their pictures and photo galleries, manage agendas. */
+const EVENT_MANAGE_ROLES = ['admin', 'coordinator', 'cultural_coordinator', 'sports_coordinator', 'social_media'];
+/** Of those, who can also add events and change every detail (date, times, place, prices, ticket link,
+ *  shown or hidden). The others change only an event's description and picture. Deleting is admin-only. */
+const EVENT_FULL_EDIT_ROLES = ['admin', 'social_media'];
+
 function isEventCoordinator(?array $user = null): bool {
     $u = $user ?? getCurrentUser();
-    return $u && userHasRole($u, [
-        'cultural_coordinator', 'sports_coordinator', 'coordinator', 'admin',
-    ]);
+    return $u && userHasRole($u, EVENT_MANAGE_ROLES);
 }
 
 /** Can upload/manage slideshow and event galleries */

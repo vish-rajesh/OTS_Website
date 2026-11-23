@@ -4,7 +4,8 @@ $user = requireRole(['coordinator', 'admin', 'social_media', 'membership_coordin
 
 // Tab visibility by role — uses userHasRole() so multi-role users get correct access
 $canPosts     = userHasRole($user, ['admin','coordinator','social_media']);
-$canEvents    = userHasRole($user, ['admin','coordinator','cultural_coordinator','sports_coordinator']);
+$canEvents    = userHasRole($user, EVENT_MANAGE_ROLES);
+$canAddEvents = userHasRole($user, EVENT_FULL_EDIT_ROLES); // add events and change every detail; others: description + picture
 $canCommittee = userHasRole($user, ['admin','coordinator']);
 $canSlideshow = userHasRole($user, ['admin','coordinator','social_media','cultural_coordinator','sports_coordinator']);
 $canContent   = userHasRole($user, ['admin','coordinator','social_media']);
@@ -57,7 +58,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
       <a href="#" class="sidebar-link" data-tab="posts"><i class="bi bi-megaphone"></i> Posts / News</a>
       <?php endif; ?>
       <?php if ($canEvents): ?>
-      <a href="#" class="sidebar-link" data-tab="events"><i class="bi bi-calendar-event"></i> Edit Events</a>
+      <a href="#" class="sidebar-link" data-tab="events"><i class="bi bi-calendar-event"></i> <?= $canAddEvents ? 'Events' : 'Edit Events' ?></a>
       <?php endif; ?>
       <?php if ($canCommittee): ?>
       <a href="#" class="sidebar-link" data-tab="committee"><i class="bi bi-people-fill"></i> Committee</a>
@@ -131,12 +132,20 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
       </div>
     </section>
 
-    <!-- ── Events (edit only) ─────────────────────────────────────────────── -->
+    <!-- ── Events (add + full edit for $canAddEvents; description and picture for the others) ── -->
     <section class="tab-panel" id="tab-events">
       <div data-agenda-main></div>
       <div class="panel-card">
+        <?php if ($canAddEvents): ?>
+        <div class="panel-card-header">
+          <h3>Events</h3>
+          <button class="btn-primary" id="newEventBtn"><i class="bi bi-plus-lg"></i> New Event</button>
+        </div>
+        <p class="section-hint">Add events and change their details. A hidden event isn't shown on the website until you set it to Published. To delete an event, contact an admin.</p>
+        <?php else: ?>
         <h3>Edit Event Details</h3>
         <p class="section-hint">You can update event descriptions and images. Contact an admin to change dates, prices, or locations.</p>
+        <?php endif; ?>
         <div class="filter-bar" style="margin-bottom:14px">
           <input type="search" id="eventSearch" placeholder="Search title or location…" aria-label="Search events" style="width:250px" />
           <select id="eventSort" aria-label="Sort events">
@@ -367,10 +376,64 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
 <div id="eventModal" class="panel-modal wide-modal">
   <div class="panel-modal-inner">
     <button class="modal-close" id="closeEventModal"><i class="bi bi-x-lg"></i></button>
-    <h3>Edit Event: <span id="editEventTitle"></span></h3>
+    <h3><span id="eventModalHeading">Edit Event</span><span id="editEventTitleWrap">: <span id="editEventTitle"></span></span></h3>
+    <?php if (!$canAddEvents): ?>
     <p class="section-hint">You can update the description and image. For other changes, contact an admin.</p>
+    <?php endif; ?>
     <div id="eventSaveMsg" class="panel-alert" style="display:none"></div>
     <input type="hidden" id="editEventId"/>
+
+    <?php if ($canAddEvents): ?>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="evTitle">Title (English) <span class="required">*</span></label>
+        <input type="text" id="evTitle" placeholder="Event title" maxlength="200"/>
+      </div>
+      <div class="form-group">
+        <label for="evTitleTamil">Title (Tamil)</label>
+        <input type="text" id="evTitleTamil" placeholder="நிகழ்வு தலைப்பு" maxlength="200"/>
+      </div>
+    </div>
+    <div class="form-row form-row-3">
+      <div class="form-group">
+        <label for="evDate">Date</label>
+        <input type="date" id="evDate"/>
+      </div>
+      <div class="form-group">
+        <label for="evTime">Start Time</label>
+        <input type="text" id="evTime" placeholder="6:00 PM" maxlength="40"/>
+      </div>
+      <div class="form-group">
+        <label for="evEndTime">End Time</label>
+        <input type="text" id="evEndTime" placeholder="9:00 PM" maxlength="40"/>
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="evLocation">Location</label>
+      <input type="text" id="evLocation" placeholder="Venue name and address" maxlength="300"/>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="evMemberPrice">Member Price ($)</label>
+        <input type="number" id="evMemberPrice" placeholder="20.00" step="0.01" min="0"/>
+      </div>
+      <div class="form-group">
+        <label for="evRegularPrice">Regular Price ($)</label>
+        <input type="number" id="evRegularPrice" placeholder="30.00" step="0.01" min="0"/>
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="evTicketUrl">External Ticket URL</label>
+      <input type="url" id="evTicketUrl" placeholder="https://zeffy.ca/…"/>
+    </div>
+    <div class="form-group">
+      <label for="evPublished">Status</label>
+      <select id="evPublished">
+        <option value="0">📋 Draft / Hidden</option>
+        <option value="1">✅ Published</option>
+      </select>
+    </div>
+    <?php endif; ?>
 
     <div class="form-group">
       <label>Description</label>
@@ -382,7 +445,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
       <div class="image-uploader">
         <div class="upload-zone" id="eventUploadZone">
           <i class="bi bi-cloud-upload"></i>
-          <p>Drag &amp; drop or click to upload</p>
+          <p>Drag &amp; drop or click to upload</p><small>JPEG, PNG, WebP or GIF · up to 25 MB</small>
         </div>
         <input type="file" id="eventImageFile" accept="image/*" style="display:none"/>
         <div class="image-preview" id="eventImagePreview" style="display:none">
@@ -744,14 +807,48 @@ function renderEventsTable() {
 OTSSort.bind('eventSort', 'events', renderEventsTable);
 document.getElementById('eventSearch')?.addEventListener('input', renderEventsTable);
 
+// Social Media and admins get every field (evTitle…evPublished); the others only description + picture.
+const CAN_EDIT_ALL_EVENTS = <?= $canAddEvents ? 'true' : 'false' ?>;
+const EVENT_FIELDS = { evTitle: 'title', evTitleTamil: 'title_tamil', evDate: 'event_date', evTime: 'event_time',
+  evEndTime: 'event_end_time', evLocation: 'location', evMemberPrice: 'member_price', evRegularPrice: 'regular_price',
+  evTicketUrl: 'ticket_url' };
+
+function openNewEvent() {
+  if (!CAN_EDIT_ALL_EVENTS) return;
+  editingEventId = null;
+  document.getElementById('eventModalHeading').textContent = 'New Event';
+  document.getElementById('editEventTitleWrap').style.display = 'none';
+  document.getElementById('editEventId').value = '';
+  Object.keys(EVENT_FIELDS).forEach(f => document.getElementById(f).value = '');
+  document.getElementById('evPublished').value = '0';   // a new event starts hidden, like a new post
+  document.getElementById('editEventImagePath').value = '';
+  document.getElementById('eventImagePreview').style.display = 'none';
+  document.getElementById('eventUploadZone').style.display = 'flex';
+  document.getElementById('eventSaveMsg').style.display = 'none';
+  if (eventQuill) eventQuill.setContents([]);
+  document.getElementById('saveEventBtn').textContent = 'Save Event';
+  openModal('eventModal');
+}
+
 function editEvent(id) {
   const ev = allEventsData.find(e => e.id == id);
   if (!ev) return;
   editingEventId = id;
+  document.getElementById('eventModalHeading').textContent = 'Edit Event';
+  document.getElementById('editEventTitleWrap').style.display = '';
   document.getElementById('editEventTitle').textContent = ev.title;
   document.getElementById('editEventId').value = id;
+  if (CAN_EDIT_ALL_EVENTS) {
+    Object.entries(EVENT_FIELDS).forEach(([f, k]) => {
+      const v = ev[k];
+      // A price of 0 shows as an empty box (free), the same as on the admin panel.
+      document.getElementById(f).value = (v === null || v === undefined || ((f === 'evMemberPrice' || f === 'evRegularPrice') && !Number(v))) ? '' : v;
+    });
+    document.getElementById('evPublished').value = ev.is_published ? '1' : '0';
+  }
   document.getElementById('editEventImagePath').value = ev.image_path || '';
   document.getElementById('eventSaveMsg').style.display = 'none';
+  document.getElementById('saveEventBtn').textContent = 'Save Changes';
   if (ev.image_path) {
     document.getElementById('eventPreviewImg').src = ev.image_path;
     document.getElementById('eventImagePreview').style.display = 'block';
@@ -766,23 +863,38 @@ function editEvent(id) {
 
 document.getElementById('saveEventBtn')?.addEventListener('click', async () => {
   const btn = document.getElementById('saveEventBtn');
-  btn.disabled = true; btn.textContent = 'Saving…';
-  const d = await api('update_event', {
-    id:          editingEventId,
+  const label = btn.textContent;
+  const msg = document.getElementById('eventSaveMsg');
+  const data = {
     description: eventQuill ? eventQuill.root.innerHTML : '',
     image_path:  document.getElementById('editEventImagePath').value,
-  });
-  const msg = document.getElementById('eventSaveMsg');
+  };
+  if (CAN_EDIT_ALL_EVENTS) {
+    Object.entries(EVENT_FIELDS).forEach(([f, k]) => data[k] = document.getElementById(f).value.trim());
+    data.is_published = parseInt(document.getElementById('evPublished').value, 10);
+    if (!data.title) {
+      msg.className = 'panel-alert alert-error'; msg.textContent = 'Please give the event a title.'; msg.style.display = 'block';
+      document.getElementById('evTitle').focus();
+      return;
+    }
+  }
+  if (editingEventId) data.id = editingEventId;
+  btn.disabled = true; btn.textContent = 'Saving…';
+  let d;
+  try { d = await api(editingEventId ? 'update_event' : 'create_event', data); }
+  catch { d = { success: false, error: "Couldn't reach the website. Check your connection and try again." }; }
   if (d.success) {
-    msg.className = 'panel-alert alert-success'; msg.textContent = '✓ Event updated!'; msg.style.display = 'block';
+    msg.className = 'panel-alert alert-success'; msg.textContent = editingEventId ? '✓ Event updated!' : '✓ Event added!'; msg.style.display = 'block';
     allEventsData = [];
     await loadEvents();
+    loadOverview();
     setTimeout(closeModals, 1200);
   } else {
     msg.className = 'panel-alert alert-error'; msg.textContent = d.error || 'Save failed.'; msg.style.display = 'block';
   }
-  btn.disabled = false; btn.textContent = 'Save Changes';
+  btn.disabled = false; btn.textContent = label;
 });
+document.getElementById('newEventBtn')?.addEventListener('click', openNewEvent);
 
 // ── Slideshow Photos ──────────────────────────────────────────────────────
 let allSlidePhotos = [];

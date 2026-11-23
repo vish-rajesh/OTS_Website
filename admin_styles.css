@@ -433,6 +433,7 @@ body.panel-body {
 .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 16px; }
 .form-group label { font-size: .8rem; font-weight: 600; color: var(--text-secondary); }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.form-row.form-row-3 { grid-template-columns: repeat(3, 1fr); }   /* e.g. date + start + end time */
 .form-group input,
 .form-group select,
 .form-group textarea {
@@ -960,7 +961,7 @@ hr { border: none; border-top: 1px solid var(--border); }
   .panel-sidebar.open { transform: none; }
   .panel-main { margin-left: 0; }
   .overview-grid { grid-template-columns: 1fr; }
-  .form-row { grid-template-columns: 1fr; }
+  .form-row, .form-row.form-row-3 { grid-template-columns: 1fr; }
   .tab-panel { padding: 20px 16px; }
   .panel-topbar { padding: 0 16px; }
   .stats-row { grid-template-columns: 1fr 1fr; }
