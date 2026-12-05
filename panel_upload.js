@@ -1,7 +1,8 @@
 /**
- * panel_upload.js — Picture uploads in the admin and coordinator panels (post and event pictures).
+ * panel_upload.js — Picture uploads in the admin and coordinator panels (post, event and committee pictures).
  *
- *   const r = await OTSUpload.send(file, 'posts');   // { success: true, path } or { success: false, error }
+ *   const pic = await OTSUpload.crop(file, 'posts'); // the cropped picture, the original, or null (cancelled)
+ *   const r = await OTSUpload.send(pic, 'posts');    // { success: true, path } or { success: false, error }
  *
  * Always settles with a result the page can show: a refusal, a too-large file, a dropped connection
  * or an answer that isn't JSON used to leave the drop zone saying "Uploading…" for ever.
@@ -64,5 +65,92 @@
     zone.append(p, s);
   }
 
-  window.OTSUpload = { check, send, idle, busy, failed, HINT };
+  // ── Crop before uploading ──────────────────────────────────────────────
+  // Shapes offered for each kind of picture; the first is selected when the cropper opens.
+  const SHAPES = {
+    posts:     [['Free', NaN], ['Wide', 16 / 9], ['Poster', 4 / 5], ['Square', 1]],
+    events:    [['Wide', 16 / 9], ['Free', NaN], ['Poster', 4 / 5], ['Square', 1]],
+    committee: [['Square', 1]],
+  };
+  const CROPPER = 'https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min';
+  let cropperLoading = null;
+  function loadCropper() {
+    if (window.Cropper) return Promise.resolve(true);
+    cropperLoading ??= new Promise(resolve => {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet'; css.href = CROPPER + '.css';
+      document.head.appendChild(css);
+      const js = document.createElement('script');
+      js.src = CROPPER + '.js';
+      js.onload = () => resolve(!!window.Cropper);
+      js.onerror = () => { cropperLoading = null; resolve(false); };
+      document.head.appendChild(js);
+    });
+    return cropperLoading;
+  }
+
+  // Shows the picture with a crop frame. Resolves to a File (cropped or untouched) or null if cancelled.
+  // If the cropper can't load (no connection to the library), the picture goes up as it is.
+  async function crop(file, dir) {
+    if (/gif$/i.test(file.type) || !(await loadCropper())) return file;   // animated GIFs: as they are
+    const shapes = SHAPES[dir] || SHAPES.posts;
+    const url = URL.createObjectURL(file);
+    return new Promise(resolve => {
+      const wrap = document.createElement('div');
+      wrap.className = 'ots-crop';
+      wrap.innerHTML = `
+        <div class="ots-crop-box" role="dialog" aria-modal="true" aria-label="Crop the picture">
+          <div class="ots-crop-head"><strong>Crop the picture</strong>
+            <div class="ots-crop-shapes" role="group" aria-label="Shape"></div></div>
+          <div class="ots-crop-stage"><img alt=""></div>
+          <div class="ots-crop-actions">
+            <button type="button" class="btn-secondary" data-act="cancel">Cancel</button>
+            <button type="button" class="btn-outline" data-act="whole">Use Whole Picture</button>
+            <button type="button" class="btn-primary" data-act="crop"><i class="bi bi-crop"></i> Crop &amp; Upload</button>
+          </div>
+        </div>`;
+      document.body.appendChild(wrap);
+      const img = wrap.querySelector('img');
+      const bar = wrap.querySelector('.ots-crop-shapes');
+      let cropper = null;
+      shapes.forEach(([label, ratio], i) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = label; b.className = 'btn-sm ' + (i === 0 ? 'btn-primary' : 'btn-outline');
+        b.addEventListener('click', () => {
+          bar.querySelectorAll('button').forEach(x => x.className = 'btn-sm btn-outline');
+          b.className = 'btn-sm btn-primary';
+          cropper?.setAspectRatio(ratio);
+        });
+        bar.appendChild(b);
+      });
+      if (shapes.length < 2) bar.hidden = true;
+      const finish = result => {
+        cropper?.destroy(); wrap.remove(); URL.revokeObjectURL(url);
+        document.removeEventListener('keydown', onKey, true);
+        resolve(result);
+      };
+      const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); finish(null); } };
+      document.addEventListener('keydown', onKey, true);
+      wrap.querySelector('[data-act="cancel"]').addEventListener('click', () => finish(null));
+      wrap.querySelector('[data-act="whole"]').addEventListener('click', () => finish(file));
+      wrap.querySelector('[data-act="crop"]').addEventListener('click', () => {
+        // At most 2400 px on the long side: plenty for the website, and a quicker upload.
+        const canvas = cropper.getCroppedCanvas({ maxWidth: 2400, maxHeight: 2400, imageSmoothingQuality: 'high',
+                                                  fillColor: /png|webp/i.test(file.type) ? 'transparent' : '#fff' });
+        if (!canvas) return finish(file);
+        const type = /png/i.test(file.type) ? 'image/png' : 'image/jpeg';
+        canvas.toBlob(blob => {
+          if (!blob) return finish(file);
+          const name = (file.name || 'picture').replace(/\.[^.]+$/, '') + (type === 'image/png' ? '.png' : '.jpg');
+          finish(new File([blob], name, { type }));
+        }, type, 0.9);
+      });
+      img.onload = () => {
+        cropper = new Cropper(img, { aspectRatio: shapes[0][1], viewMode: 1, autoCropArea: 1, background: false, responsive: true });
+      };
+      img.src = url;
+    });
+  }
+
+  window.OTSUpload = { check, send, crop, idle, busy, failed, HINT };
 })();

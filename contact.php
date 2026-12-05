@@ -43,21 +43,22 @@ include_once "header.php";
             <div class="form-row">
               <div class="form-group">
                 <label for="firstName">First Name<span class="required">*</span></label>
-                <input type="text" id="firstName" name="firstName" required />
+                <input type="text" id="firstName" name="firstName" required maxlength="100" autocomplete="given-name" />
               </div>
               <div class="form-group">
                 <label for="lastName">Last Name<span class="required">*</span></label>
-                <input type="text" id="lastName" name="lastName" required />
+                <input type="text" id="lastName" name="lastName" required maxlength="100" autocomplete="family-name" />
               </div>
             </div>
             <div class="form-group">
               <label for="email">Email<span class="required">*</span></label>
-              <input type="email" id="email" name="email" required />
+              <input type="email" id="email" name="email" required autocomplete="email" maxlength="254" />
               <small style="color:var(--text-muted);margin-top:4px;display:block">We'll reply to this address</small>
             </div>
             <div class="form-group">
               <label for="message">Message<span class="required">*</span></label>
-              <textarea id="message" name="message" required></textarea>
+              <textarea id="message" name="message" required maxlength="<?= CONTACT_MESSAGE_MAX ?>" aria-describedby="messageCount"><?= ($_GET['topic'] ?? '') === 'sponsor' ? "I'd like to talk about sponsoring Ottawa Tamil Sangam." : '' ?></textarea>
+              <small id="messageCount" class="char-count" aria-live="polite"></small>
             </div>
             <button type="submit" class="btn-send" id="contactSubmitBtn">Send Message</button>
           </form>
@@ -70,10 +71,36 @@ include_once "header.php";
 <?php include_once "footer.php"; ?>
 <script src="<?= asset('main.js') ?>"></script>
 <script>
+const MSG_MAX = <?= CONTACT_MESSAGE_MAX ?>;
+const msgBox = document.getElementById('message');
+const msgCount = document.getElementById('messageCount');
+function updateCount() {
+  const n = msgBox.value.length;
+  msgCount.textContent = n.toLocaleString() + ' / ' + MSG_MAX.toLocaleString() + ' characters';
+  msgCount.classList.toggle('near-limit', n > MSG_MAX * 0.9);
+}
+msgBox.addEventListener('input', updateCount);
+updateCount();
+
+// name@example.com: something before the @, a domain, a dot and at least two letters.
+const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+
 document.getElementById('contactForm')?.addEventListener('submit', async e => {
   e.preventDefault();
   const btn   = document.getElementById('contactSubmitBtn');
   const alert = document.getElementById('contactAlert');
+  const emailBox = document.getElementById('email');
+  const showError = text => {
+    alert.style.cssText = 'display:block;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;padding:14px 18px;border-radius:8px;font-size:.95rem;margin-bottom:16px';
+    alert.textContent = text;
+  };
+  if (!EMAIL_OK.test(emailBox.value.trim())) {
+    showError('Enter a valid email address, like name@example.com.');
+    emailBox.setAttribute('aria-invalid', 'true');
+    emailBox.focus();
+    return;
+  }
+  emailBox.removeAttribute('aria-invalid');
   btn.disabled = true;
   btn.textContent = 'Sending…';
   alert.style.display = 'none';
@@ -93,15 +120,16 @@ document.getElementById('contactForm')?.addEventListener('submit', async e => {
     const d = await r.json();
     if (d.success) {
       alert.style.cssText = 'display:block;background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:14px 18px;border-radius:8px;font-size:.95rem;margin-bottom:16px';
-      alert.textContent = "✓ Message sent! We'll get back to you soon.";
+      alert.textContent = "Message sent. We'll get back to you soon.";
       e.target.reset();
+      updateCount();
     } else {
       alert.style.cssText = 'display:block;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;padding:14px 18px;border-radius:8px;font-size:.95rem;margin-bottom:16px';
       alert.textContent = d.error || 'Something went wrong. Please try again or email us directly.';
     }
   } catch {
     alert.style.cssText = 'display:block;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;padding:14px 18px;border-radius:8px;font-size:.95rem;margin-bottom:16px';
-    alert.textContent = 'Network error. Please try again.';
+    alert.textContent = "Couldn't send. Check your connection and try again.";
   }
 
   btn.disabled = false;

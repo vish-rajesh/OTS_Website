@@ -25,6 +25,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="stylesheet" href="<?= asset('styles.css') ?>"/>
   <link rel="stylesheet" href="<?= asset('admin_styles.css') ?>"/>
+  <script src="<?= asset('dates.js') ?>"></script>
   <script src="<?= asset('agenda_admin.js') ?>"></script>
   <script src="<?= asset('panel_mobile.js') ?>"></script>
   <script src="<?= asset('panel_sort.js') ?>"></script>
@@ -33,7 +34,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
   <script src="<?= asset('panel_upload.js') ?>"></script>
   <?php if ($canSponsors): ?><script src="<?= asset('sponsors_admin.js') ?>"></script><?php endif; ?>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet"/>
   <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet"/>
 </head>
 <body class="panel-body">
@@ -44,14 +45,12 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
   <aside class="panel-sidebar coordinator-sidebar">
     <div class="sidebar-brand">
       <a href="index.php" class="sidebar-home" title="Go to the website">
-        <img src="assets/ots_logo.png" alt="Ottawa Tamil Sangam website" onerror="this.style.display='none'" class="sidebar-logo"/>
+        <img src="assets/ots_logo_256.webp" alt="Ottawa Tamil Sangam website" onerror="this.style.display='none'" class="sidebar-logo"/>
         <span>OTS</span>
       </a>
-      <button class="sidebar-collapse-btn" id="sidebarToggle" type="button" aria-label="Toggle sidebar" title="Collapse / expand sidebar"><i class="bi bi-chevron-double-left"></i></button>
+      <button class="sidebar-collapse-btn" id="sidebarToggle" type="button" aria-label="Collapse or expand the menu" title="Collapse or expand the menu"><i class="bi bi-chevron-double-left"></i></button>
     </div>
-    <div class="sidebar-role-badge">
-      <i class="bi bi-pencil-square"></i> <?= e(roleLabel($user['role'])) ?>
-    </div>
+    <div class="sidebar-role-badge"><?= e(roleLabel($user['role'])) ?></div>
     <nav class="sidebar-nav">
       <a href="#" class="sidebar-link active" data-tab="overview"><i class="bi bi-grid-1x2"></i> Overview</a>
       <?php if ($canPosts): ?>
@@ -87,7 +86,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
     <header class="panel-topbar">
       <div>
         <h1 class="panel-title">Coordinator Panel</h1>
-        <p class="panel-subtitle">Manage posts, event content &amp; home page</p>
+        <p class="panel-subtitle">Keep the website up to date</p>
       </div>
       <div class="topbar-user">
         <span class="user-avatar-lg"><?= e(strtoupper(substr($user['first_name'],0,1))) ?></span>
@@ -100,16 +99,28 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
 
     <!-- ── Overview ──────────────────────────────────────────────────────── -->
     <section class="tab-panel active" id="tab-overview">
+      <?php if ($canPosts || $canEvents): ?>
       <div class="stats-row">
-        <div class="stat-card-panel"><i class="bi bi-megaphone stat-icon"></i><div><p class="stat-num" id="stat-posts">-</p><p class="stat-label">Total Posts</p></div></div>
-        <div class="stat-card-panel"><i class="bi bi-calendar-event stat-icon"></i><div><p class="stat-num" id="stat-events">-</p><p class="stat-label">Events</p></div></div>
+        <?php if ($canPosts): ?>
+        <div class="stat-card-panel"><i class="bi bi-megaphone stat-icon" aria-hidden="true"></i><div><p class="stat-num" id="stat-posts">-</p><p class="stat-label">Posts</p></div></div>
+        <?php endif; ?>
+        <?php if ($canEvents): ?>
+        <div class="stat-card-panel"><i class="bi bi-calendar-event stat-icon" aria-hidden="true"></i><div><p class="stat-num" id="stat-events">-</p><p class="stat-label">Events</p></div></div>
+        <?php endif; ?>
       </div>
+      <?php endif; ?>
+      <?php if ($canPosts): ?>
       <div class="panel-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
-          <h3>Your Recent Posts</h3>
+        <div class="panel-card-header">
+          <h3>Recent Posts</h3>
           <button class="btn-primary btn-sm" onclick="switchTab('posts');openNewPost()"><i class="bi bi-plus-lg"></i> New Post</button>
         </div>
         <div id="overviewPosts"><p class="loading-text">Loading…</p></div>
+      </div>
+      <?php endif; ?>
+      <div class="panel-card">
+        <h3>Your Sections</h3>
+        <div class="quick-links" id="quickLinks"></div>
       </div>
     </section>
 
@@ -117,7 +128,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
     <section class="tab-panel" id="tab-posts">
       <div class="panel-card">
         <div class="panel-card-header">
-          <h3>Posts &amp; Announcements</h3>
+          <h3>Posts</h3>
           <button class="btn-primary" id="newPostBtn"><i class="bi bi-plus-lg"></i> New Post</button>
         </div>
         <div class="filter-bar" style="margin-bottom:14px">
@@ -141,10 +152,10 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
           <h3>Events</h3>
           <button class="btn-primary" id="newEventBtn"><i class="bi bi-plus-lg"></i> New Event</button>
         </div>
-        <p class="section-hint">Add events and change their details. A hidden event isn't shown on the website until you set it to Published. To delete an event, contact an admin.</p>
+        <p class="section-hint">New events stay hidden until you publish them.</p>
         <?php else: ?>
         <h3>Edit Event Details</h3>
-        <p class="section-hint">You can update event descriptions and images. Contact an admin to change dates, prices, or locations.</p>
+        <p class="section-hint">You can change an event's description and picture.</p>
         <?php endif; ?>
         <div class="filter-bar" style="margin-bottom:14px">
           <input type="search" id="eventSearch" placeholder="Search title or location…" aria-label="Search events" style="width:250px" />
@@ -167,7 +178,6 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
           <h3>Committee Members</h3>
           <button class="btn-primary" id="newMemberBtn"><i class="bi bi-plus-lg"></i> Add Member</button>
         </div>
-        <p class="section-hint">Changes appear immediately on the committee page.</p>
         <div id="committeeMembersList"><p class="loading-text">Loading…</p></div>
       </div>
     </section>
@@ -188,7 +198,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
             <input type="file" id="slideshowUploadInput" accept="image/*" multiple style="display:none"/>
           </label>
         </div>
-        <p class="section-hint">Active photos appear in the home page slideshow. Toggle to show/hide without deleting.</p>
+        <p class="section-hint">Hide a photo to take it off the home page without deleting it.</p>
         <div id="slideshowGrid" class="slideshow-manage-grid"><p class="loading-text">Loading…</p></div>
         <div id="slideshowMsg" class="panel-alert" style="display:none;margin-top:12px"></div>
       </div>
@@ -198,7 +208,6 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
     <section class="tab-panel" id="tab-sitecontent">
       <div class="panel-card">
         <h3>Site Content Editor</h3>
-        <p class="section-hint">Edit text content across all pages. Changes appear immediately.</p>
         <div id="siteContentSections"><p class="loading-text">Loading…</p></div>
         <div id="contentSaveMsg" class="panel-alert" style="display:none"></div>
       </div>
@@ -211,7 +220,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
           <h3>Member Accounts</h3>
           <button class="btn-primary" id="newMemberAccountBtn"><i class="bi bi-plus-lg"></i> Add Member</button>
         </div>
-        <p class="section-hint">Hover over a name to see the membership and family; click it for full details. Deactivated accounts can't sign in, but nothing on them is deleted. Only an admin can reactivate an account, so deactivate only when you're sure.</p>
+        <p class="section-hint">Click a name for membership and family details.</p>
         <div class="filter-bar" style="margin-bottom:12px">
           <input type="text" id="memberSearch" placeholder="Search name, email, member ID or family…" style="width:300px" oninput="filterMembersList()"/>
           <select id="memberStatusFilter" onchange="filterMembersList()">
@@ -331,7 +340,6 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
         <select id="postType">
           <option value="announcement">📢 Announcement</option>
           <option value="news">📰 News</option>
-          <option value="event">🎉 Event Update</option>
         </select>
       </div>
       <div class="form-group">
@@ -378,7 +386,6 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
     <button class="modal-close" id="closeEventModal"><i class="bi bi-x-lg"></i></button>
     <h3><span id="eventModalHeading">Edit Event</span><span id="editEventTitleWrap">: <span id="editEventTitle"></span></span></h3>
     <?php if (!$canAddEvents): ?>
-    <p class="section-hint">You can update the description and image. For other changes, contact an admin.</p>
     <?php endif; ?>
     <div id="eventSaveMsg" class="panel-alert" style="display:none"></div>
     <input type="hidden" id="editEventId"/>
@@ -424,7 +431,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
     </div>
     <div class="form-group">
       <label for="evTicketUrl">External Ticket URL</label>
-      <input type="url" id="evTicketUrl" placeholder="https://zeffy.ca/…"/>
+      <input type="url" id="evTicketUrl" placeholder="https://www.zeffy.com/…"/>
     </div>
     <div class="form-group">
       <label for="evPublished">Status</label>
@@ -477,7 +484,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
     <div class="multi-upload-zone" id="photoUploadZone">
       <i class="bi bi-cloud-upload"></i>
       <p>Drag &amp; drop photos or click to select</p>
-      <small>JPEG, PNG, WebP &middot; max 10 MB each (auto-compressed) &middot; up to 200 total</small>
+      <small>JPEG, PNG or WebP &middot; up to 10 MB each &middot; 200 photos at most</small>
     </div>
     <input type="file" id="photoFileInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple style="display:none"/>
     <div class="upload-progress-bar" id="photoProgressBar" style="display:none">
@@ -504,7 +511,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
   <div class="panel-modal-inner">
     <button class="modal-close" id="closeEventFormsModal"><i class="bi bi-x-lg"></i></button>
     <h3>Event Forms: <span id="eventFormsTitle"></span></h3>
-    <p class="section-hint">Create volunteer sign-up and performer application forms for this event.</p>
+    <p class="section-hint">Volunteer and performer sign-up forms for this event.</p>
     <div id="eventFormsMsg" class="panel-alert" style="display:none;margin-bottom:12px"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px" id="eventFormsGrid">
       <p class="loading-text" style="grid-column:1/-1">Loading…</p>
@@ -536,7 +543,7 @@ $canSponsors  = userHasRole($user, ['admin','coordinator','social_media','cultur
         <h4 style="margin:0">Questions</h4>
         <button class="btn-primary btn-sm" id="addQuestionBtn"><i class="bi bi-plus-lg"></i> Add Question</button>
       </div>
-      <div id="questionsList"><p class="empty-state">No questions yet. This form just collects a name/sign-up.</p></div>
+      <div id="questionsList"><p class="empty-state">No questions yet. The form will only ask for a name.</p></div>
     </div>
     <div style="display:flex;gap:10px;margin-top:16px">
       <button class="btn-outline" id="backToFormsBtn"><i class="bi bi-arrow-left"></i> Back to Forms</button>
@@ -653,23 +660,30 @@ document.querySelectorAll('.sidebar-link[data-tab]').forEach(link => {
 });
 
 // ── Overview ──────────────────────────────────────────────────────────────
+// Overview: counts and recent posts for the sections this person has, and a link to each of their sections.
+const CAN_POSTS = <?= $canPosts ? 'true' : 'false' ?>, CAN_EVENTS_TAB = <?= $canEvents ? 'true' : 'false' ?>;
+function renderQuickLinks() {
+  const box = document.getElementById('quickLinks');
+  if (!box) return;
+  box.innerHTML = [...document.querySelectorAll('.sidebar-nav .sidebar-link[data-tab]')]
+    .filter(l => l.dataset.tab !== 'overview')
+    .map(l => `<button type="button" class="quick-link" onclick="switchTab('${l.dataset.tab}')">${l.innerHTML}</button>`).join('');
+}
+renderQuickLinks();
+
 async function loadOverview() {
-  const [pd, ed] = await Promise.all([api('get_posts&all=1'), api('get_events&all=1')]);
+  const [pd, ed] = await Promise.all([CAN_POSTS ? api('get_posts&all=1') : {}, CAN_EVENTS_TAB ? api('get_events&all=1') : {}]);
   allPostsData = pd.posts || [];
   allEventsData = ed.events || [];
-  document.getElementById('stat-posts').textContent  = allPostsData.length;
-  document.getElementById('stat-events').textContent = allEventsData.length;
+  if (CAN_POSTS) document.getElementById('stat-posts').textContent = allPostsData.length;
+  if (CAN_EVENTS_TAB) document.getElementById('stat-events').textContent = allEventsData.length;
 
   const el = document.getElementById('overviewPosts');
+  if (!el) return;
   const recent = allPostsData.slice(0,5);
   if (!recent.length) { el.innerHTML = '<p class="empty-state">No posts yet.</p>'; return; }
-  el.innerHTML = `<table class="data-table"><thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Date</th></tr></thead>
-    <tbody>${recent.map(p => `<tr>
-      <td><strong>${esc(p.title)}</strong></td>
-      <td><span class="badge badge-${p.post_type}">${p.post_type}</span></td>
-      <td><span class="status-badge status-${p.is_published?'confirmed':'draft'}">${p.is_published?'Published':'Draft'}</span></td>
-      <td>${p.created_at?.slice(0,10)||'-'}</td>
-    </tr>`).join('')}</tbody></table>`;
+  el.innerHTML = postRows(recent) + (allPostsData.length > recent.length
+    ? `<p class="table-footer"><a href="#" onclick="switchTab('posts');return false">All ${allPostsData.length} posts →</a></p>` : '');
 }
 
 // ── Posts ─────────────────────────────────────────────────────────────────
@@ -691,16 +705,22 @@ OTSSort.bind('postSort', 'posts', () => renderPostsTable());
 
 function renderPostsTable() {
   const el = document.getElementById('postsTable');
-  if (!allPostsData.length) { el.innerHTML = '<p class="empty-state">No posts yet. Create your first!</p>'; return; }
-  el.innerHTML = `<table class="data-table"><thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
-    <tbody>${OTSSort.apply(allPostsData, POST_SORTS, 'postSort').map(p => `<tr>
+  if (!allPostsData.length) { el.innerHTML = '<p class="empty-state">No posts yet.</p>'; return; }
+  el.innerHTML = postRows(OTSSort.apply(allPostsData, POST_SORTS, 'postSort'));
+}
+
+// A table of posts with Edit / Delete (Overview and Posts tabs).
+const POST_TYPE_LABEL = { announcement: 'Announcement', news: 'News' };
+function postRows(posts) {
+  return `<table class="data-table"><thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+    <tbody>${posts.map(p => `<tr>
       <td><strong>${esc(p.title)}</strong></td>
-      <td><span class="badge badge-${p.post_type}">${p.post_type}</span></td>
+      <td><span class="badge badge-${esc(p.post_type)}">${esc(POST_TYPE_LABEL[p.post_type] || p.post_type)}</span></td>
       <td><span class="status-badge status-${p.is_published?'confirmed':'draft'}">${p.is_published?'Published':'Draft'}</span></td>
-      <td>${p.created_at?.slice(0,10)||'-'}</td>
+      <td>${esc(otsDate(otsUtc(p.created_at)))}</td>
       <td class="action-btns">
-        <button class="btn-sm btn-outline" onclick="editPost(${p.id})"><i class="bi bi-pencil"></i></button>
-        <button class="btn-sm btn-danger" onclick="deletePost(${p.id})"><i class="bi bi-trash"></i></button>
+        <button class="btn-sm btn-outline" onclick="editPost(${+p.id})"><i class="bi bi-pencil"></i> Edit</button>
+        <button class="btn-sm btn-danger" onclick="deletePost(${+p.id})"><i class="bi bi-trash"></i> Delete</button>
       </td>
     </tr>`).join('')}</tbody></table>`;
 }
@@ -756,7 +776,7 @@ document.getElementById('savePostBtn')?.addEventListener('click', async () => {
   const d = await api(action, data);
   const msg = document.getElementById('postSaveMsg');
   if (d.success) {
-    msg.className = 'panel-alert alert-success'; msg.textContent = '✓ Post saved!'; msg.style.display = 'block';
+    msg.className = 'panel-alert alert-success'; msg.textContent = 'Post saved.'; msg.style.display = 'block';
     allPostsData = [];
     await loadPosts();
     loadOverview();
@@ -768,7 +788,7 @@ document.getElementById('savePostBtn')?.addEventListener('click', async () => {
 });
 
 async function deletePost(id) {
-  if (!confirm('Delete this post?')) return;
+  if (!confirm('Delete this post? This can\'t be undone.')) return;
   const d = await api('delete_post', { id });
   if (d.success) { allPostsData = []; loadPosts(); loadOverview(); }
 }
@@ -793,7 +813,7 @@ function renderEventsTable() {
   el.innerHTML = `<table class="data-table"><thead><tr><th>Event</th><th>Date</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>${events.map(ev => `<tr>
       <td><strong>${esc(ev.title)}</strong>${ev.title_tamil?'<br><small>'+esc(ev.title_tamil)+'</small>':''}</td>
-      <td>${ev.event_date||'TBD'}</td>
+      <td>${esc(otsDate(ev.event_date, 'To be announced'))}</td>
       <td><span class="badge badge-${ev.is_upcoming?'upcoming':'past'}">${ev.is_upcoming?'Upcoming':'Past'}</span></td>
       <td><span class="status-badge status-${ev.is_published?'confirmed':'draft'}">${ev.is_published?'Published':'Hidden'}</span></td>
       <td class="action-btns">
@@ -908,7 +928,7 @@ async function loadSlideshowPhotos() {
 function renderSlideshowGrid() {
   const el = document.getElementById('slideshowGrid');
   if (!allSlidePhotos.length) {
-    el.innerHTML = '<p class="empty-state">No photos yet. Upload some to get started.</p>';
+    el.innerHTML = '<p class="empty-state">No photos yet.</p>';
     return;
   }
   el.innerHTML = allSlidePhotos.map(p => `
@@ -970,7 +990,7 @@ async function loadCommitteeMembers() {
 function renderCommitteeList() {
   const el = document.getElementById('committeeMembersList');
   if (!allMembers.length) {
-    el.innerHTML = '<p class="empty-state">No committee members yet. Click "Add Member" to get started.</p>';
+    el.innerHTML = '<p class="empty-state">No committee members yet.</p>';
     return;
   }
   el.innerHTML = `<table class="data-table"><thead><tr>
@@ -1024,16 +1044,21 @@ document.getElementById('newMemberBtn')?.addEventListener('click', openNewMember
 
 document.getElementById('memberPhotoInput')?.addEventListener('change', async function() {
   const file = this.files[0];
+  this.value = '';
   if (!file) return;
+  const problem = OTSUpload.check(file);
+  if (problem) { alert(problem); return; }
+  const pic = await OTSUpload.crop(file, 'committee');   // square, like the photos on the Committee page
+  if (!pic) return;
   const fd = new FormData();
-  fd.append('photo', file);
+  fd.append('photo', pic);
   const r = await fetch('api.php?action=upload_committee_photo', { method:'POST', body:fd });
   const d = await r.json();
   if (d.success) {
     document.getElementById('memberPhotoPath').value = d.path;
     const prev = document.getElementById('memberPhotoPreview');
     prev.src = d.path; prev.style.display = 'block';
-  } else { alert(d.error || 'Upload failed'); }
+  } else { alert(d.error || 'The photo didn\'t upload. Please try again.'); }
 });
 
 document.getElementById('saveMemberBtn')?.addEventListener('click', async () => {
@@ -1051,7 +1076,7 @@ document.getElementById('saveMemberBtn')?.addEventListener('click', async () => 
   const d = await api('save_committee_member', data);
   const msg = document.getElementById('memberSaveMsg');
   if (d.success) {
-    msg.className = 'panel-alert alert-success'; msg.textContent = '✓ Saved!'; msg.style.display = 'block';
+    msg.className = 'panel-alert alert-success'; msg.textContent = 'Saved.'; msg.style.display = 'block';
     allMembers = []; await loadCommitteeMembers();
     setTimeout(closeModals, 1000);
   } else {
@@ -1141,9 +1166,13 @@ function setupUploader(zoneId, fileInputId, previewId, previewImgId, removeId, p
   removeB?.addEventListener('click', () => { pathInp.value = ''; preview.style.display='none'; zone.style.display='flex'; });
 
   async function uploadImage(file) {
+    fileInp.value = '';                                // so choosing the same file again still works
+    const problem = OTSUpload.check(file);
+    if (problem) { OTSUpload.failed(zone, problem); return; }
+    const pic = await OTSUpload.crop(file, uploadDir); // cropped, as it is, or null if they cancelled
+    if (!pic) return;
     OTSUpload.busy(zone);
-    const d = await OTSUpload.send(file, uploadDir);   // always settles: a picture or a reason
-    fileInp.value = '';                                // so choosing the same file again still uploads
+    const d = await OTSUpload.send(pic, uploadDir);    // always settles: a picture or a reason
     if (d.success) {
       pathInp.value    = d.path;
       previewI.src     = d.path;
@@ -1236,14 +1265,14 @@ function isOrganiser(u) {
   try { extra = JSON.parse(u.extra_roles || '[]') || []; } catch (e) {}
   return [u.role].concat(extra).some(r => r !== 'member' && r !== 'non_member');
 }
-// "by the member · 14 Nov 2026" for a deactivated account (stored times are UTC).
+// "by the member · 2026-Nov-14" for a deactivated account (stored times are UTC).
 function statusWhen(u) {
   const by = u.status_changed_by_name === 'self' ? 'by the member'
     : u.status_changed_by_name ? 'by ' + u.status_changed_by_name : '';
   let when = '';
   if (u.status_changed_at) {
     const d = new Date(String(u.status_changed_at).replace(' ', 'T') + 'Z');
-    when = isNaN(d) ? String(u.status_changed_at).slice(0, 10) : d.toLocaleDateString('en-CA', { day: 'numeric', month: 'short', year: 'numeric' });
+    when = otsDate(isNaN(d) ? u.status_changed_at : d);
   }
   return [by, when].filter(Boolean).join(' · ');
 }
@@ -1279,10 +1308,10 @@ function filterMembersList() {
     if (acct === 'active') {
       statusBtn = staff && !CAN_REACTIVATE
         ? `<span class="text-muted" style="font-size:.78rem" title="Only an admin can deactivate an organiser's account"><i class="bi bi-shield-lock"></i> Organiser</span>`
-        : `<button class="btn-sm btn-danger" onclick="setMaStatus(${u.id},'inactive')" title="Deactivate: stops them signing in. Only an admin can undo it."><i class="bi bi-person-slash"></i></button>`;
+        : `<button class="btn-sm btn-danger" onclick="setMaStatus(${u.id},'inactive')"><i class="bi bi-person-slash"></i> Deactivate</button>`;
     } else {
       statusBtn = CAN_REACTIVATE
-        ? `<button class="btn-sm btn-outline" onclick="setMaStatus(${u.id},'active')" title="Reactivate"><i class="bi bi-person-check"></i></button>`
+        ? `<button class="btn-sm btn-outline" onclick="setMaStatus(${u.id},'active')"><i class="bi bi-person-check"></i> Reactivate</button>`
         : `<span class="text-muted" style="font-size:.78rem" title="Only an admin can reactivate an account. The member should email admin@ottawatamilsangam.com."><i class="bi bi-lock"></i> Admin only</span>`;
     }
     const sum = OTSMembers.summary(u);
@@ -1292,7 +1321,7 @@ function filterMembersList() {
       <td><span class="mem-status-pill mem-status-pill-${esc(sum.status)}">${esc(sum.status)}</span>${sum.status !== 'none' ? `<span class="status-when">${esc(OTSMembers.validity(sum))}</span>` : ''}${sum.plan ? `<span class="status-when">${esc(sum.plan)}</span>` : ''}</td>
       <td><span style="font-size:.8rem;padding:2px 8px;border-radius:99px;${acctBg}">${acct === 'inactive' ? 'DEACTIVATED' : 'ACTIVE'}</span>${acct==='inactive'?`<span class="status-when">${esc(statusWhen(u))}</span>`:''}</td>
       <td class="action-btns">
-        <button class="btn-sm btn-outline" onclick="openEditMa(${u.id})"><i class="bi bi-pencil"></i></button>
+        <button class="btn-sm btn-outline" onclick="openEditMa(${u.id})"><i class="bi bi-pencil"></i> Edit</button>
         ${statusBtn}
       </td>
     </tr>`;
@@ -1380,7 +1409,7 @@ document.getElementById('saveMemberAccountBtn')?.addEventListener('click', async
   if (isNew) payload.password = document.getElementById('maPassword').value;
   const d = await api('mem_coord_save_user', payload);
   if (d.success) {
-    msg.className = 'panel-alert alert-success'; msg.textContent = '✓ Saved!'; msg.style.display = 'block';
+    msg.className = 'panel-alert alert-success'; msg.textContent = 'Saved.'; msg.style.display = 'block';
     allMemberAccounts = []; loadMemberAccounts(); setTimeout(closeModals, 800);
   } else {
     msg.className = 'panel-alert alert-error'; msg.textContent = d.error || 'Failed.'; msg.style.display = 'block';
@@ -1439,7 +1468,7 @@ function renderPhotoGrid() {
   badge.className = 'photo-count-badge' + (n >= 200 ? ' at-limit' : '');
 
   if (!currentPhotos.length) {
-    grid.innerHTML = '<p class="empty-state" style="grid-column:1/-1">No photos yet. Upload some above!</p>';
+    grid.innerHTML = '<p class="empty-state" style="grid-column:1/-1">No photos yet.</p>';
     return;
   }
 
@@ -1613,7 +1642,7 @@ async function openFormBuilder(eventId, formType, formId) {
 
 function renderQuestionsList(questions) {
   const el = document.getElementById('questionsList');
-  if (!questions.length) { el.innerHTML = '<p class="empty-state">No questions yet. This form just collects a name/sign-up.</p>'; return; }
+  if (!questions.length) { el.innerHTML = '<p class="empty-state">No questions yet. The form will only ask for a name.</p>'; return; }
   el.innerHTML = `<table class="data-table"><thead><tr><th>#</th><th>Question</th><th>Type</th><th>Required</th><th>Limits</th><th>Actions</th></tr></thead>
   <tbody>${questions.map((q,i) => `<tr>
     <td>${q.display_order || i+1}</td>
@@ -1644,7 +1673,7 @@ document.getElementById('saveFormSettingsBtn')?.addEventListener('click', async 
   if (d.success) {
     currentFormId = d.form_id;
     document.getElementById('fbFormId').value = d.form_id;
-    msg.className='panel-alert alert-success'; msg.textContent='✓ Saved!'; msg.style.display='block';
+    msg.className='panel-alert alert-success'; msg.textContent='Saved.'; msg.style.display='block';
     setTimeout(()=>msg.style.display='none',2000);
   } else {
     msg.className='panel-alert alert-error'; msg.textContent=d.error||'Failed.'; msg.style.display='block';
@@ -1733,7 +1762,7 @@ document.getElementById('saveQuestionBtn')?.addEventListener('click', async () =
   });
   const msg = document.getElementById('questionMsg');
   if (d.success) {
-    msg.className='panel-alert alert-success'; msg.textContent='✓ Saved!'; msg.style.display='block';
+    msg.className='panel-alert alert-success'; msg.textContent='Saved.'; msg.style.display='block';
     const fd = await api(`get_event_form_detail&form_id=${currentFormId}`);
     renderQuestionsList(fd.questions || []);
     setTimeout(() => { msg.style.display='none'; closeModals(); openModal('formBuilderModal'); }, 700);
@@ -1797,7 +1826,7 @@ function renderSubmissions() {
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span class="status-badge status-${s.status}">${s.status}</span>
-          <span style="font-size:.78rem;color:#9ca3af">${s.submitted_at?.slice(0,16)||''}</span>
+          <span style="font-size:.78rem;color:#9ca3af">${esc(otsDateTime(otsUtc(s.submitted_at), ''))}</span>
           <select onchange="updateSubStatus(${s.id},this.value)" style="font-size:.8rem;padding:3px 6px;border:1px solid var(--border);border-radius:6px">
             <option value="pending"${s.status==='pending'?' selected':''}>Pending</option>
             <option value="approved"${s.status==='approved'?' selected':''}>Approved</option>

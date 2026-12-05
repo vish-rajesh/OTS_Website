@@ -63,7 +63,7 @@ $title = $ev ? $ev['title'] : 'Event Agenda';
   </style>
 </head>
 <body>
-  <div class="bar"><a href="index.php"><img src="assets/ots_logo.png" alt="" /> Ottawa Tamil Sangam</a></div>
+  <div class="bar"><a href="index.php"><img src="assets/ots_logo_256.webp" alt="" /> Ottawa Tamil Sangam</a></div>
   <main>
     <?php if ($ev): ?>
       <p class="eyebrow">Event agenda · நிகழ்ச்சி நிரல்</p>

@@ -93,12 +93,12 @@ body.panel-body {
 .sidebar-home:hover span { color: var(--gold, #d4a73a); }
 .sidebar-home:focus-visible { outline: 2px solid var(--gold, #d4a73a); outline-offset: 3px; }
 
-.sidebar-role-badge {
-  margin: 12px 16px 4px;
-  padding: 6px 12px;
-  background: rgba(212,167,58,.2);
+.sidebar-role-badge {                 /* who's signed in: a caption, not a button */
+  margin: 14px 24px 6px;
+  padding: 0;
+  background: none;
   color: var(--sidebar-accent);
-  border-radius: 20px;
+  border-radius: 0;
   font-size: .72rem;
   font-weight: 600;
   letter-spacing: .06em;
@@ -107,8 +107,8 @@ body.panel-body {
   align-items: center;
   gap: 6px;
 }
-.admin-badge { background: rgba(212,167,58,.25); color: #e5c060; }
-.coordinator-sidebar .sidebar-role-badge { background: rgba(124,58,237,.18); color: #a78bfa; }
+.admin-badge { color: #e5c060; }
+.coordinator-sidebar .sidebar-role-badge { color: #c4b5fd; }
 
 .sidebar-nav { flex: 1; padding: 8px 12px; overflow-y: auto; }
 
@@ -221,8 +221,10 @@ body.panel-body {
   font-size: 1.5rem;
   font-weight: 700;
   color: var(--accent);
+  margin: 0;              /* the site-wide h1 spacing pushed it out of the fixed-height bar */
+  line-height: 1.2;
 }
-.panel-subtitle { font-size: .8rem; color: var(--text-muted); margin-top: 2px; }
+.panel-subtitle { font-size: .8rem; color: var(--text-muted); margin: 2px 0 0; }
 
 .topbar-user { display: flex; align-items: center; gap: 12px; }
 .topbar-name { font-size: .875rem; font-weight: 600; }
@@ -267,7 +269,7 @@ body.panel-body {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 16px;
-  margin-bottom: 24px;
+  margin: 0 0 24px;          /* the public site's stats rows have 40px above; not here */
 }
 .stat-card-panel {
   background: var(--card-bg);
@@ -466,6 +468,13 @@ body.panel-body {
 }
 .alert-success { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
 .alert-error   { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+.alert-warn    { background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; }
+/* Dashboard: membership ending or ended, with the renew button at the end of the line */
+.mem-notice { display: flex !important; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; font-weight: 500; }
+.mem-notice > span { flex: 1 1 220px; }
+.mem-notice .btn-sm { text-decoration: none; }
+.field-note { display: block; margin-top: 6px; color: var(--text-muted, #6b7280); font-size: .8rem; }
+.field-note a { color: var(--maroon, #6b0f1a); }
 
 /* ── Filter bar ──────────────────────────────────────────────────────────── */
 .filter-bar {
@@ -1597,3 +1606,28 @@ div:has(> table.data-table) { overflow-x: auto; -webkit-overflow-scrolling: touc
 .mem-history { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 12px; }
 .mem-history h4 { font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px; }
 .upload-zone .upload-error { color: #b91c1c; font-weight: 600; max-width: 420px; line-height: 1.45; }
+
+/* ── Crop a picture before uploading (panel_upload.js) ───────────────────── */
+.ots-crop { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; padding: 16px;
+  background: rgba(20, 8, 10, .72); }
+.ots-crop-box { width: min(920px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column;
+  background: #fff; border-radius: 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); overflow: hidden; }
+.ots-crop-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 14px 18px; border-bottom: 1px solid var(--border, #e5e7eb); }
+.ots-crop-shapes { display: flex; gap: 6px; flex-wrap: wrap; }
+.ots-crop-stage { flex: 1; min-height: 240px; height: min(62vh, 560px); background: #1f1f1f; }
+.ots-crop-stage img { display: block; max-width: 100%; }
+.ots-crop-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; padding: 14px 18px;
+  border-top: 1px solid var(--border, #e5e7eb); }
+@media (max-width: 560px) {
+  .ots-crop-stage { height: 52vh; }
+  .ots-crop-actions button { flex: 1 1 100%; }
+}
+
+/* Coordinator overview: a button for each of the person's sections */
+.quick-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.quick-link { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--border, #e5e7eb);
+  border-radius: 10px; background: #fff; color: var(--text, #1f2937); font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+  transition: border-color .15s, background .15s; }
+.quick-link:hover { border-color: var(--gold, #d4a73a); background: #fffaf0; }
+.quick-link i { color: var(--accent, #6b0f1a); font-size: 1.1rem; }

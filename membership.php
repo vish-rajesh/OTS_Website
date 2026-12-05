@@ -2,82 +2,25 @@
 include_once "header.php";
 // $currentUser already set by header.php
 $db = getDB();
-$pricingTiers  = $db->query("SELECT * FROM membership_tiers ORDER BY display_order ASC, id ASC")->fetchAll();
+// Cheapest first; plans at the same price keep the admins' order.
+$pricingTiers  = $db->query("SELECT * FROM membership_tiers ORDER BY price ASC, display_order ASC, id ASC")->fetchAll();
 $benefitPanels = $db->query("SELECT * FROM benefit_panels ORDER BY display_order ASC, id ASC")->fetchAll();
-$registerUrl  = getSiteContent('membership_register_url', 'https://www.zeffy.com/en-CA/ticketing/ottawa-tamil-sangams-annual-membership');
-$isActive     = isActiveMember($currentUser);
+$registerUrl  = membershipRegisterUrl();
+$summary      = $currentUser ? membershipSummary($db, $currentUser) : null;
+$hasPlan      = $summary && in_array($summary['state'], ['active', 'ending'], true);
 $upgrade      = isset($_GET['upgrade']);
+// Senior plans: born this month 65 years ago or earlier (the age is reached during that month).
+$seniorFrom   = (new DateTime('now', new DateTimeZone('America/Toronto')))->modify('-65 years')->format('F Y');
+$family = [];
+if ($hasPlan) {
+  $st = $db->prepare("SELECT family_members FROM memberships WHERE id = " . currentMembershipSql('?'));
+  $st->execute([$currentUser['id']]);
+  $family = familyList($st->fetchColumn() ?: '[]');
+}
 ?>
 
 <main>
-<?php if ($isActive && !isAdmin($currentUser) && !isCoordinator($currentUser)): ?>
-<!-- ── MANAGE MEMBERSHIP (Active Members) ─────────────────────────────── -->
-<section class="page-hero" style="background-image:linear-gradient(rgba(107,15,26,.70),rgba(107,15,26,.70)),url('assets/OTS_pics/0X0A5467.jpg');background-position:center 30%">
-  <div class="container">
-    <h1>My Membership</h1>
-    <div class="hero-subtitle"><p>Manage your Ottawa Tamil Sangam membership</p></div>
-  </div>
-</section>
-
-<div class="container" style="max-width:700px;padding-bottom:60px">
-  <div class="membership-manage-card" id="manageMembershipCard">
-    <div class="loading-text">Loading membership details…</div>
-  </div>
-
-  <div class="membership-perks-reminder">
-    <h3><i class="bi bi-stars"></i> Your Member Benefits</h3>
-    <ul>
-      <li><i class="bi bi-check-circle-fill"></i> Member pricing on all events</li>
-      <li><i class="bi bi-check-circle-fill"></i> Movie ticket discounts</li>
-      <li><i class="bi bi-check-circle-fill"></i> Voting rights at AGM</li>
-      <li><i class="bi bi-check-circle-fill"></i> Access to member dashboard</li>
-    </ul>
-    <a href="member_panel.php" class="btn-dashboard">
-      <i class="bi bi-grid-1x2"></i> Go to Dashboard
-      <i class="bi bi-arrow-right"></i>
-    </a>
-  </div>
-</div>
-
-<script>
-async function loadMyMembership() {
-  const r = await fetch('api.php?action=get_my_membership');
-  const d = await r.json();
-  const card = document.getElementById('manageMembershipCard');
-
-  if (!d.success) { card.innerHTML = '<p>Could not load membership details.</p>'; return; }
-
-  const m = d.membership;
-  if (!m) {
-    card.innerHTML = `
-      <div class="mem-status-row"><span class="mem-status-badge active"><i class="bi bi-award"></i> Active Member</span></div>
-      <p style="color:#6b7280;margin-top:12px">Your membership is active. Contact us at admin@ottawatamilsangam.com for plan details.</p>`;
-    return;
-  }
-
-  card.innerHTML = `
-    <div class="mem-status-row">
-      <span class="mem-status-badge active"><i class="bi bi-award"></i> Active Member</span>
-    </div>
-    <div class="mem-detail-grid">
-      <div class="mem-detail-item"><label>Plan</label><strong>${esc(m.tier_name||'Standard')}</strong></div>
-      <div class="mem-detail-item"><label>Amount Paid</label><strong>$${parseFloat(m.price_paid||0).toFixed(2)}/year</strong></div>
-      <div class="mem-detail-item"><label>Started</label><strong>${m.started_at||'-'}</strong></div>
-      <div class="mem-detail-item"><label>Expires</label><strong>${m.expires_at||'-'}</strong></div>
-    </div>
-    ${(m.family || []).length ? `<p style="font-size:.9rem;color:#374151;margin-top:14px"><i class="bi bi-people"></i> Also covers: ${m.family.map(esc).join(', ')}</p>` : ''}
-    <p style="font-size:.85rem;color:#6b7280;margin-top:16px"><i class="bi bi-info-circle"></i> To renew or cancel your membership, visit <a href="https://www.zeffy.com" target="_blank" style="color:#d4a73a">Zeffy</a> or contact us at <a href="mailto:admin@ottawatamilsangam.com" style="color:#d4a73a">admin@ottawatamilsangam.com</a>.</p>`;
-}
-
-function esc(s) { const d = document.createElement('div'); d.textContent = s||''; return d.innerHTML; }
-
-loadMyMembership();
-</script>
-
-<?php else: ?>
-<!-- ── BUY MEMBERSHIP (Non-members or admin/coordinator viewing public page) ─ -->
-
-<?php if ($upgrade): ?>
+<?php if ($upgrade && !$hasPlan): ?>
 <div class="container" style="padding-top:24px">
   <div class="panel-alert alert-info" style="display:flex;align-items:center;gap:12px;font-size:.95rem">
     <i class="bi bi-lock-fill" style="font-size:1.3rem"></i>
@@ -97,6 +40,32 @@ loadMyMembership();
 </section>
 
 <div class="container">
+  <?php if ($summary && $summary['state'] !== 'none'): ?>
+  <!-- Signed in with a membership: where it stands -->
+  <section class="my-mem-box<?= $summary['state'] === 'active' ? '' : ' my-mem-warn' ?>">
+    <div>
+      <p class="my-mem-title">
+        <?php if ($summary['state'] === 'ended'): ?>Your membership has ended
+        <?php else: ?>You're a member<?php endif; ?>
+      </p>
+      <p class="my-mem-meta">
+        <?= e($summary['plan'] ?: 'Membership') ?>
+        <?php if ($summary['expires']): ?> · <?= $summary['state'] === 'ended' ? 'Ended' : 'Valid until' ?> <?= e(fmtDate($summary['expires'])) ?><?php endif; ?>
+        <?php if ($summary['member_id']): ?> · ID <?= e($summary['member_id']) ?><?php endif; ?>
+      </p>
+      <?php if ($family): ?><p class="my-mem-meta">Also covers: <?= e(implode(', ', $family)) ?></p><?php endif; ?>
+      <?php if ($summary['state'] === 'ending'): ?>
+      <p class="my-mem-warn-text"><i class="bi bi-exclamation-circle"></i> Ends <?= $summary['days_left'] === 0 ? 'today' : ($summary['days_left'] === 1 ? 'tomorrow' : 'in ' . (int)$summary['days_left'] . ' days') ?>.</p>
+      <?php endif; ?>
+    </div>
+    <div class="my-mem-actions">
+      <?php if ($summary['state'] !== 'active'): ?>
+      <a href="<?= e($registerUrl) ?>" class="ws-btn ws-btn-gold" target="_blank" rel="noopener">Renew Now</a>
+      <?php endif; ?>
+      <a href="member_panel.php" class="ws-btn">My Dashboard <i class="bi bi-arrow-right"></i></a>
+    </div>
+  </section>
+  <?php endif; ?>
   <section class="membership-benefits fade-in">
     <h2>Benefits</h2>
     <div class="membership-benefits-intro"><?= getSiteContent('membership_benefits_intro') ?></div>
@@ -147,34 +116,42 @@ loadMyMembership();
             <span class="period">/year</span>
           </div>
           <p class="pricing-description"><?= e($tier['description']) ?></p>
+          <?php if (stripos($tier['name'], 'senior') !== false): ?>
+          <p class="pricing-note">Individuals born in <?= e($seniorFrom) ?> or earlier are eligible.</p>
+          <?php endif; ?>
         </div>
         <?php endforeach; ?>
       </div>
 
       <div class="registration-cta">
+        <?php if ($hasPlan): ?>
+        <p class="cta-text">Renew or change your plan on Zeffy.</p>
+        <a href="<?= e($registerUrl) ?>" class="btn-register" target="_blank" rel="noopener">
+          <i class="bi bi-arrow-right-circle"></i> Renew Membership
+        </a>
+        <?php else: ?>
         <p class="cta-text">Ready to join our community? Purchase your annual membership today!</p>
-        <a href="<?= e($registerUrl) ?>" class="btn-register" target="_blank">
+        <a href="<?= e($registerUrl) ?>" class="btn-register" target="_blank" rel="noopener">
           <i class="bi bi-arrow-right-circle"></i> Click Here to Register
         </a>
+        <?php endif; ?>
         <div class="cta-note"><?= getSiteContent('membership_cta_note') ?></div>
         <?php if (!$currentUser): ?>
         <p style="margin-top:12px;font-size:.9rem;color:rgba(255,255,255,0.85)">
-          Already purchased? <a href="#" id="loginToActivate" style="color:var(--gold,#d4a73a);font-weight:600">Log in to your account</a> and we'll automatically verify your purchase from Zeffy.
+          Already paid? <a href="#" id="loginToActivate" style="color:var(--gold,#d4a73a);font-weight:600">Log in</a> with the same email to see your membership.
         </p>
-        <?php elseif (!isAdmin($currentUser) && !isCoordinator($currentUser)): ?>
+        <?php elseif (!$hasPlan && !isAdmin($currentUser) && !isCoordinator($currentUser)): ?>
         <!-- Zeffy verification for logged-in non-members -->
         <div class="zeffy-verify-box" id="zeffyVerifyBox">
           <div class="zeffy-verify-header">
             <i class="bi bi-check2-circle"></i>
             <strong>Already purchased on Zeffy?</strong>
           </div>
-          <p>Zeffy purchases activate your membership automatically, usually within a minute of paying.
-             If you just paid and aren't active yet, click Verify Purchase. If you used a different email on Zeffy,
-             enter it below and we'll email that address a link to confirm it's yours.</p>
+          <p>Paid but not showing as a member yet? Check now. If you used a different email on Zeffy, enter it here.</p>
           <div id="zeffyVerifyMsg" class="panel-alert" style="display:none;margin-bottom:12px"></div>
           <div class="zeffy-email-row">
             <div>
-              <label style="font-size:.82rem;color:#6b7280;display:block;margin-bottom:4px">Zeffy email (if different from your OTS email)</label>
+              <label style="font-size:.82rem;color:#6b7280;display:block;margin-bottom:4px">Email used on Zeffy (if different)</label>
               <input type="email" id="zeffyEmailInput" placeholder="Leave blank to use <?= e($currentUser['email']) ?>"
                      style="width:100%;max-width:320px;padding:9px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:.9rem"/>
             </div>
@@ -245,7 +222,6 @@ document.getElementById('verifyZeffyBtn')?.addEventListener('click', async () =>
   }
 });
 </script>
-<?php endif; ?>
 </main>
 
 <?php include_once "footer.php"; ?>

@@ -1,14 +1,7 @@
 // main.js - interactions for OTS preview full site
 document.addEventListener('DOMContentLoaded', ()=>{
 
-  // Slider
-  const slides = document.querySelectorAll('.slide');
-  let idx = 0;
-  function show(i){ slides.forEach((s,si)=> s.classList.toggle('active', si===i)); }
-  show(0);
-  document.getElementById('next')?.addEventListener('click', ()=>{ idx=(idx+1)%slides.length; show(idx); });
-  document.getElementById('prev')?.addEventListener('click', ()=>{ idx=(idx-1+slides.length)%slides.length; show(idx); });
-  setInterval(()=>{ idx=(idx+1)%slides.length; show(idx); }, 6000);
+  // The home page photos have their own controls (index.php): they move only when asked.
 
   // The menu button and the "About" dropdown are handled in header.php, which is
   // on every page. (Handling them here too made each tap open and then close them.)

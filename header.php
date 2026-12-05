@@ -12,6 +12,23 @@ $showForgot   = !empty($_GET['forgot']);
 $passwordReset = !empty($_GET['reset_ok']);
 $emailVerified = !empty($_GET['verified']);
 $verifyError   = $_GET['verify_error'] ?? '';
+
+// "New" in the menu: the newest published post and event, against when this person last opened those pages.
+// Guests' "last opened" is kept in their browser; signed-in people's on their account (any device).
+$navLatest = ['news' => '', 'events' => ''];
+$navSeen   = ['news' => '', 'events' => ''];
+try {
+  $hdb = getDB();
+  $navLatest['news']   = (string)$hdb->query("SELECT MAX(created_at) FROM posts WHERE is_published=1")->fetchColumn();
+  $navLatest['events'] = (string)$hdb->query("SELECT MAX(created_at) FROM events WHERE is_published=1")->fetchColumn();
+  if ($currentUser) {
+    $st = $hdb->prepare("SELECT seen_news_at, seen_events_at FROM users WHERE id=?");
+    $st->execute([$currentUser['id']]);
+    $row = $st->fetch() ?: [];
+    $navSeen = ['news' => (string)($row['seen_news_at'] ?? ''), 'events' => (string)($row['seen_events_at'] ?? '')];
+  }
+} catch (Throwable $e) { /* the menu works without it */ }
+$navNew = fn(string $k) => '<span class="nav-new" data-new="' . $k . '" data-latest="' . e($navLatest[$k]) . '" data-seen="' . e($navSeen[$k]) . '" hidden>New</span>';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -28,8 +45,9 @@ $verifyError   = $_GET['verify_error'] ?? '';
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&family=Cinzel:wght@600;700&display=swap"
     rel="stylesheet" />
+  <script src="<?= asset('dates.js') ?>"></script>
 </head>
 
 <body>
@@ -38,7 +56,7 @@ $verifyError   = $_GET['verify_error'] ?? '';
   <header class="site-header">
     <nav class="navbar">
       <a href="index.php" class="nav-logo">
-        <img src="assets/ots_logo.png" alt="Ottawa Tamil Sangam" class="logo-img" onerror="this.style.display='none'" />
+        <img src="assets/ots_logo_256.webp" alt="Ottawa Tamil Sangam" class="logo-img" onerror="this.style.display='none'" />
         <span class="logo-text">Ottawa Tamil Sangam</span>
       </a>
 
@@ -55,10 +73,10 @@ $verifyError   = $_GET['verify_error'] ?? '';
             <li><a href="committee.php">Executive Committee</a></li>
           </ul>
         </li>
-        <li><a href="events.php" class="nav-link">Events</a></li>
-        <li><a href="news.php" class="nav-link">News</a></li>
+        <li><a href="events.php" class="nav-link">Events<?= $navNew('events') ?></a></li>
+        <li><a href="news.php" class="nav-link">News<?= $navNew('news') ?></a></li>
         <li><a href="membership.php" class="nav-link">Membership</a></li>
-        <li><a href="contact.php" class="nav-link">Contact</a></li>
+        <li><a href="contact.php" class="nav-link">Contact Us</a></li>
 
         <?php if ($currentUser): ?>
         <!-- Logged-in state -->
@@ -108,7 +126,7 @@ $verifyError   = $_GET['verify_error'] ?? '';
   <?php if ($passwordReset): ?>
   <div id="resetSuccessBanner" style="background:#dcfce7;border-bottom:2px solid #86efac;padding:12px 24px;text-align:center;font-size:.95rem;font-weight:600;color:#166534;display:flex;align-items:center;justify-content:center;gap:10px">
     <i class="bi bi-check-circle-fill"></i>
-    Password updated! You can now log in.
+    Password changed. You can log in now.
     <button onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:#166534;font-size:1.1rem;margin-left:8px"><i class="bi bi-x-lg"></i></button>
   </div>
   <?php endif; ?>
@@ -117,7 +135,7 @@ $verifyError   = $_GET['verify_error'] ?? '';
   <?php if ($emailVerified): ?>
   <div id="verifiedBanner" style="background:#dcfce7;border-bottom:2px solid #86efac;padding:12px 24px;text-align:center;font-size:.95rem;font-weight:600;color:#166534;display:flex;align-items:center;justify-content:center;gap:10px">
     <i class="bi bi-check-circle-fill"></i>
-    <?= $currentUser ? 'Your email address has been verified. Thank you!' : 'Email verified! You can now log in to your account.' ?>
+    <?= $currentUser ? 'Your email is verified.' : 'Your email is verified. Log in to continue.' ?>
     <button onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:#166534;font-size:1.1rem;margin-left:8px"><i class="bi bi-x-lg"></i></button>
   </div>
   <?php endif; ?>
@@ -127,11 +145,11 @@ $verifyError   = $_GET['verify_error'] ?? '';
   <div id="verifyErrorBanner" style="background:#fef2f2;border-bottom:2px solid #fecaca;padding:12px 24px;text-align:center;font-size:.95rem;font-weight:600;color:#991b1b;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap">
     <i class="bi bi-exclamation-triangle-fill"></i>
     <?php if ($verifyError === 'expired'): ?>
-      This verification link has expired. <?= $currentUser ? 'Use the banner below to send a new one.' : 'Please log in and request a new verification email.' ?>
+      This link has expired. <?= $currentUser ? 'Send a new one from the banner below.' : 'Log in to get a new one.' ?>
     <?php elseif ($verifyError === 'none'): ?>
-      No verification token was provided. Please use the link sent to your email.
+      That link is incomplete. Please use the link in your email.
     <?php else: ?>
-      This verification link is invalid or has already been used.
+      This link doesn't work or was already used.
     <?php endif; ?>
     <button onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:#991b1b;font-size:1.1rem;margin-left:8px"><i class="bi bi-x-lg"></i></button>
   </div>
@@ -141,7 +159,7 @@ $verifyError   = $_GET['verify_error'] ?? '';
   <?php if ($currentUser && empty($currentUser['email_verified'])): ?>
   <div id="verifyBanner" style="background:linear-gradient(135deg,#fefce8,#fef9c3);border-bottom:2px solid #fde68a;padding:10px 24px;text-align:center;font-size:.9rem;color:#92400e;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap">
     <i class="bi bi-envelope-exclamation-fill"></i>
-    <span>Please verify your email address to unlock all features.</span>
+    <span>Please confirm your email address.</span>
     <button id="resendVerifyHeaderBtn" style="background:#92400e;color:#fff;border:none;border-radius:6px;padding:4px 14px;font-size:.82rem;font-weight:600;cursor:pointer;font-family:inherit">Resend Email</button>
     <span id="resendVerifyHeaderMsg" style="display:none;font-weight:600"></span>
     <button onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:#92400e;margin-left:4px"><i class="bi bi-x-lg"></i></button>
@@ -157,9 +175,9 @@ $verifyError   = $_GET['verify_error'] ?? '';
       <div id="loginForm" class="auth-form" style="display:<?= ($needLogin || (!$showForgot)) ? 'block' : 'none' ?>">
         <button class="modal-close" id="closeModal"><i class="bi bi-x-lg"></i></button>
         <div class="auth-logo">
-          <img src="assets/ots_logo.png" alt="OTS" onerror="this.style.display='none'" />
+          <img src="assets/ots_logo_256.webp" alt="OTS" onerror="this.style.display='none'" />
           <h2>Welcome Back</h2>
-          <p>Log in to your Ottawa Tamil Sangam account</p>
+          <p>Log in to your account</p>
         </div>
         <div id="loginError" class="auth-error" style="display:none"></div>
         <div class="form-group">
@@ -184,9 +202,9 @@ $verifyError   = $_GET['verify_error'] ?? '';
       <div id="forgotForm" class="auth-form" style="display:none">
         <button class="modal-close" id="closeForgot"><i class="bi bi-x-lg"></i></button>
         <div class="auth-logo">
-          <img src="assets/ots_logo.png" alt="OTS" onerror="this.style.display='none'" />
+          <img src="assets/ots_logo_256.webp" alt="OTS" onerror="this.style.display='none'" />
           <h2>Forgot Password</h2>
-          <p>Enter your email and we'll send you a reset link</p>
+          <p>We'll email you a link to choose a new one</p>
         </div>
         <div id="forgotMsg" class="auth-error" style="display:none"></div>
         <div id="forgotFields">
@@ -199,7 +217,7 @@ $verifyError   = $_GET['verify_error'] ?? '';
         <div id="forgotSuccess" style="display:none;text-align:center;padding:16px 0">
           <div style="font-size:2.5rem;color:#22c55e;margin-bottom:10px"><i class="bi bi-envelope-check-fill"></i></div>
           <p style="color:#166534;font-weight:600">Check your email!</p>
-          <p style="color:#4a4a4a;font-size:.9rem">If that email is registered, we sent a reset link. Check your inbox (and spam folder).</p>
+          <p style="color:#4a4a4a;font-size:.9rem">If that email has an account, we've sent a link. Check your spam folder too.</p>
         </div>
         <p class="auth-switch" style="margin-top:12px"><a href="#" id="backToLogin">Back to Log In</a></p>
       </div>
@@ -208,9 +226,9 @@ $verifyError   = $_GET['verify_error'] ?? '';
       <div id="registerForm" class="auth-form" style="display:none">
         <button class="modal-close" id="closeRegister"><i class="bi bi-x-lg"></i></button>
         <div class="auth-logo">
-          <img src="assets/ots_logo.png" alt="OTS" onerror="this.style.display='none'" />
+          <img src="assets/ots_logo_256.webp" alt="OTS" onerror="this.style.display='none'" />
           <h2>Join Our Community</h2>
-          <p>Create your Ottawa Tamil Sangam account</p>
+          <p>Create your account</p>
         </div>
         <div id="registerError" class="auth-error" style="display:none"></div>
         <div id="registerFields">
@@ -229,7 +247,7 @@ $verifyError   = $_GET['verify_error'] ?? '';
             <input type="email" id="regEmail" placeholder="your@email.com" />
             <p style="margin:6px 0 0;font-size:.82rem;color:#6b7280;line-height:1.45">
               <i class="bi bi-info-circle" style="color:var(--gold,#d4a73a);margin-right:4px"></i>
-              If you've purchased a membership or tickets on Zeffy, use that same email here. It makes syncing your membership and tickets much easier.
+              Bought a membership or tickets on Zeffy? Use the same email.
             </p>
           </div>
           <div class="form-group">
@@ -248,7 +266,7 @@ $verifyError   = $_GET['verify_error'] ?? '';
         <div id="registerVerifyMsg" style="display:none;text-align:center;padding:16px 0">
           <div style="font-size:2.5rem;color:var(--gold,#d4a73a);margin-bottom:10px"><i class="bi bi-envelope-check-fill"></i></div>
           <p style="color:var(--maroon,#6b0f1a);font-weight:600">Account created!</p>
-          <p style="color:#4a4a4a;font-size:.9rem">Check your email to verify your account before logging in.</p>
+          <p style="color:#4a4a4a;font-size:.9rem">Check your email and click the link to finish.</p>
         </div>
         <p class="auth-switch">Already have an account? <a href="#" id="openLogin">Log in</a></p>
       </div>
@@ -300,6 +318,30 @@ $verifyError   = $_GET['verify_error'] ?? '';
     document.addEventListener('click', () => {
       document.querySelector('.nav-user-menu')?.classList.remove('open');
     });
+
+    // ── "New" in the menu ────────────────────────────────────────────────────
+    // An item counts as new if it was published after the person last opened that page, or within the
+    // last 14 days if they never have. Opening News or Events clears its mark.
+    (function () {
+      const KEY = k => 'ots_seen_' + k;
+      const page = (location.pathname.split('/').pop() || 'index.php').replace('.php', '');
+      const ts = v => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : 0; };
+      const now = Date.now();
+      document.querySelectorAll('.nav-new').forEach(el => {
+        const k = el.dataset.new;
+        if (page === k) {                                   // they're on that page now: it's seen
+          try { localStorage.setItem(KEY(k), String(now)); } catch (e) {}
+          <?php if ($currentUser): ?>fetch('api.php?action=mark_seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ what: k }) }).catch(() => {});<?php endif; ?>
+          return;
+        }
+        let local = 0;
+        try { local = +localStorage.getItem(KEY(k)) || 0; } catch (e) {}
+        const seen = Math.max(local, ts(el.dataset.seen)) || now - 14 * 86400000;
+        if (ts(el.dataset.latest) > seen) el.hidden = false;
+      });
+      // Phones: the menu is folded away behind ☰, so the button gets a dot.
+      navToggle?.classList.toggle('has-new', !!document.querySelector('.nav-new:not([hidden])'));
+    })();
 
     // ── Logout ───────────────────────────────────────────────────────────────
     document.getElementById('logoutLink')?.addEventListener('click', async e => {
@@ -389,6 +431,13 @@ $verifyError   = $_GET['verify_error'] ?? '';
       return r.json();
     }
 
+    // After signing in: reload this page, signed in (without the one-time ?need_login / ?verified flags).
+    function stayHere() {
+      const u = new URL(window.location.href);
+      ['need_login', 'forgot', 'verified', 'reset_ok', 'verify_error'].forEach(k => u.searchParams.delete(k));
+      window.location.replace(u.toString());
+    }
+
     function showError(el, msg) {
       el.textContent = msg;
       el.style.display = 'block';
@@ -407,7 +456,8 @@ $verifyError   = $_GET['verify_error'] ?? '';
       });
 
       if (d.success) {
-        window.location.href = d.redirect || 'dashboard.php';
+        if (d.redirect) { window.location.href = d.redirect; return; }
+        stayHere();
       } else {
         // If unverified, show option to resend
         let errMsg = d.error || 'Login failed.';
@@ -441,7 +491,8 @@ $verifyError   = $_GET['verify_error'] ?? '';
         if (fields) fields.style.display = 'none';
         if (verMsg) verMsg.style.display = 'block';
       } else if (d.success) {
-        window.location.href = d.redirect || 'dashboard.php';
+        if (d.redirect) { window.location.href = d.redirect; return; }
+        stayHere();
       } else {
         showError(err, d.error || 'Registration failed.');
         btn.disabled = false; btn.textContent = 'Create Account';
@@ -487,7 +538,7 @@ $verifyError   = $_GET['verify_error'] ?? '';
     <?php if ($showForgot): ?>
     openModal('forgot');
     <?php elseif ($needLogin): ?>
-    openModal('register');
+    openModal('login');
     <?php endif; ?>
   })();
   </script>

@@ -3,8 +3,10 @@
  * sponsors_lib.php — Ottawa Tamil Sangam · Sponsors
  *
  * Sponsor logos scroll in a strip along the bottom of every public page
- * (rendered in footer.php). Organisers add them in the admin / coordinator
- * panel: logo, name, tier (sticker), optional website and "show until" date.
+ * (rendered in footer.php); each opens its place on the Sponsors page
+ * (sponsors.php). Organisers add them in the admin / coordinator panel:
+ * logo, name, tier (sticker), optional website link, a few lines about them,
+ * and an optional "show until" date.
  */
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/auth.php';
@@ -30,6 +32,7 @@ const SPONSOR_TIERS = [
     'custom'         => ['label' => 'Custom',                 'sticker' => null],
 ];
 const SPONSOR_CUSTOM_LABEL_MAX = 30;
+const SPONSOR_ABOUT_MAX = 400;
 
 function sponsorEnsureTable(PDO $db): void {
     static $done = false;
@@ -50,6 +53,8 @@ function sponsorEnsureTable(PDO $db): void {
     )");
     // Label for the "custom" type, shown on the logo instead of a sticker.
     try { $db->exec("ALTER TABLE sponsors ADD COLUMN custom_label TEXT NOT NULL DEFAULT ''"); } catch (PDOException) { /* already there */ }
+    // A few lines about the sponsor, shown on the Sponsors page.
+    try { $db->exec("ALTER TABLE sponsors ADD COLUMN about TEXT NOT NULL DEFAULT ''"); } catch (PDOException) { /* already there */ }
     $done = true;
 }
 

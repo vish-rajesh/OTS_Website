@@ -37,7 +37,7 @@ include_once "header.php";
           <?php endif; ?>
           <div class="gallery-meta-pills">
             <?php if ($singleEvent['event_date']): ?>
-            <span class="gallery-pill"><i class="bi bi-calendar3"></i> <?= date('F j, Y', strtotime($singleEvent['event_date'])) ?></span>
+            <span class="gallery-pill"><i class="bi bi-calendar3"></i> <?= e(fmtDate($singleEvent['event_date'])) ?></span>
             <?php endif; ?>
             <?php if ($singleEvent['event_time']): ?>
             <span class="gallery-pill"><i class="bi bi-clock"></i> <?= e($singleEvent['event_time']) ?><?= !empty($singleEvent['event_end_time']) ? ' &ndash; '.e($singleEvent['event_end_time']) : '' ?></span>
@@ -240,8 +240,9 @@ include_once "header.php";
     <?php else: ?>
     <!-- ── UPCOMING EVENT: Standard Detail View ───────────────────────────── -->
     <?php
-    $detailBgImg = !empty($singleEvent['image_path'])
-        ? "url('assets/" . htmlspecialchars($singleEvent['image_path'], ENT_QUOTES) . "')"
+    // The event's own picture behind the title (only plain addresses: it goes inside url('...')).
+    $detailBgImg = !empty($singleEvent['image_path']) && preg_match('#^[A-Za-z0-9_\-./:~%]+$#', $singleEvent['image_path'])
+        ? "url('" . htmlspecialchars($singleEvent['image_path'], ENT_QUOTES) . "')"
         : "url('assets/OTS_pics/490328409_1216009183868035_3908810661872386342_n.jpg')";
     ?>
     <section class="page-hero" style="background-image:linear-gradient(rgba(107,15,26,.72),rgba(107,15,26,.72)),<?= $detailBgImg ?>">
@@ -289,7 +290,7 @@ include_once "header.php";
             <div class="event-detail-item">
               <i class="bi bi-calendar3"></i>
               <div><strong>Date</strong>
-                <p><?= date('F j, Y', strtotime($singleEvent['event_date'])) ?></p>
+                <p><?= e(fmtDate($singleEvent['event_date'])) ?></p>
               </div>
             </div>
             <?php endif; ?>
@@ -499,7 +500,7 @@ include_once "header.php";
               <i class="bi bi-${statusIcon} pf-status-icon" style="color:${{pending:'#d97706',approved:'#059669',rejected:'#dc2626'}[sub.status]||'#6b7280'}"></i>
               <span class="pf-status-badge ${sub.status}"><i class="bi bi-${statusIcon}"></i> ${sub.status.charAt(0).toUpperCase()+sub.status.slice(1)}</span>
               <h3>Already Submitted</h3>
-              <p>Submitted on ${esc(sub.submitted_at?.slice(0,10)||'')}. Your application is <strong>${esc(sub.status)}</strong>.</p>
+              <p>Submitted ${esc(otsDate(sub.submitted_at))}. Your application is <strong>${esc(sub.status)}</strong>.</p>
               ${answersHtml}
               <button class="pf-cancel-btn" onclick="closePublicForm()" style="margin-top:4px">Close</button>
             </div>`;
@@ -660,8 +661,8 @@ include_once "header.php";
         body: JSON.stringify({ event_id: eventId, quantity: 1 }),
       });
       const d = await r.json();
-      if (d.success) alert(`Registered! Ticket ID: #${d.ticket_id}. View in your dashboard.`);
-      else alert('Error: ' + (d.error || 'Registration failed.'));
+      if (d.success) alert("You're registered. Your ticket is in My Dashboard.");
+      else alert(d.error || "Couldn't register. Please try again.");
     });
     </script>
 
@@ -699,14 +700,13 @@ include_once "header.php";
         <?php foreach ($upcoming as $ev): ?>
         <a href="events.php?id=<?= $ev['id'] ?>" class="event-card">
           <div>
-            <?php if ($ev['image_path']): ?>
-            <img src="<?= e($ev['image_path']) ?>" alt="<?= e($ev['title']) ?>" />
-            <?php endif; ?>
+            <img src="<?= e($ev['image_path'] ?: EVENT_DEFAULT_IMAGE) ?>" alt="<?= e($ev['title']) ?>" loading="lazy"
+                 onerror="this.onerror=null;this.src='<?= EVENT_DEFAULT_IMAGE ?>'" />
             <div class="content">
               <h3><?= e($ev['title']) ?></h3>
               <?php if ($ev['title_tamil']): ?><p class="ev-tamil"><?= e($ev['title_tamil']) ?></p><?php endif; ?>
-              <p>UPCOMING<?= $ev['event_date'] ? ' · '.date('M j, Y', strtotime($ev['event_date'])) : '' ?></p>
-              <p>Click to view</p>
+              <p>UPCOMING<?= $ev['event_date'] ? ' · ' . e(fmtDate($ev['event_date'])) : '' ?></p>
+              <p>View event</p>
             </div>
           </div>
         </a>
@@ -722,14 +722,13 @@ include_once "header.php";
         <?php foreach ($past as $ev): ?>
         <a href="events.php?id=<?= $ev['id'] ?>" class="event-card past-event">
           <div>
-            <?php if ($ev['image_path']): ?>
-            <img src="<?= e($ev['image_path']) ?>" alt="<?= e($ev['title']) ?>" />
-            <?php endif; ?>
+            <img src="<?= e($ev['image_path'] ?: EVENT_DEFAULT_IMAGE) ?>" alt="<?= e($ev['title']) ?>" loading="lazy"
+                 onerror="this.onerror=null;this.src='<?= EVENT_DEFAULT_IMAGE ?>'" />
             <div class="content">
               <h3><?= e($ev['title']) ?></h3>
               <?php if ($ev['title_tamil']): ?><p class="ev-tamil"><?= e($ev['title_tamil']) ?></p><?php endif; ?>
-              <p>PAST EVENT<?= $ev['event_date'] ? ' · '.date('M j, Y', strtotime($ev['event_date'])) : '' ?></p>
-              <p>Click to view gallery</p>
+              <p>PAST EVENT<?= $ev['event_date'] ? ' · ' . e(fmtDate($ev['event_date'])) : '' ?></p>
+              <p>View photos</p>
             </div>
           </div>
         </a>

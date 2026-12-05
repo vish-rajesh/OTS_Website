@@ -49,14 +49,13 @@
           <h3><i class="bi bi-award"></i> Sponsors</h3>
           <button type="button" class="btn-primary" data-sp-add><i class="bi bi-plus-lg"></i> Add Sponsor</button>
         </div>
-        <p class="section-hint">Sponsor logos scroll along the bottom of every page of the website, highest tier first.
-          Hidden sponsors, and ones past their "show until" date, stay listed here but aren't shown.</p>
+        <p class="section-hint">Shown along the bottom of every page and on the Sponsors page, highest tier first.</p>
         <div class="panel-alert" data-sp-msg hidden></div>
         <div data-sp-list><p class="loading-text">Loading…</p></div>
       </div>
       <div class="panel-card">
         <h3><i class="bi bi-eye"></i> Preview</h3>
-        <p class="section-hint">How the strip looks on the website. There it stays at the bottom of the screen and slides when there are more logos than fit.</p>
+        <p class="section-hint">How the strip looks on the website.</p>
         <div class="sp-preview" data-sp-preview></div>
       </div>`;
     el.querySelector('[data-sp-add]').addEventListener('click', () => openForm(null));
@@ -80,7 +79,7 @@
   function render() {
     const list = root.querySelector('[data-sp-list]');
     if (!state.sponsors.length) {
-      list.innerHTML = '<div class="sp-empty"><i class="bi bi-award"></i><p>No sponsors yet. Use <strong>Add Sponsor</strong> to put the first logo on the website.</p></div>';
+      list.innerHTML = '<div class="sp-empty"><i class="bi bi-award"></i><p>No sponsors yet.</p></div>';
     } else {
       list.innerHTML = state.tiers.map(t => {
         const rows = state.sponsors.filter(s => s.tier === t.slug);
@@ -180,7 +179,7 @@
           <div class="form-group" id="spCustomWrap" hidden>
             <label for="spCustom">Text shown on the logo</label>
             <input type="text" id="spCustom" maxlength="30" placeholder="e.g. Media Partner" />
-            <small>Shown on a ribbon across the top of the logo, where the other types show their badge. Short labels look best: about 20 letters fit on a phone (30 at most).</small>
+            <small>Shown on the logo. Keep it short (30 characters at most).</small>
           </div>
           <div class="form-group">
             <label for="spLogo">Logo</label>
@@ -192,9 +191,13 @@
               </div>
             </div>
           </div>
+          <div class="form-group">
+            <label for="spAbout">About <small>(optional)</small></label>
+            <textarea id="spAbout" rows="3" maxlength="400" placeholder="A line or two about the sponsor, shown on the Sponsors page"></textarea>
+          </div>
           <div class="form-row">
             <div class="form-group">
-              <label for="spWebsite">Website <small>(optional)</small></label>
+              <label for="spWebsite">Website link <small>(optional)</small></label>
               <input type="text" id="spWebsite" inputmode="url" placeholder="example.com" />
             </div>
             <div class="form-group">
@@ -240,6 +243,7 @@
     $('spFormTitle').textContent = s ? 'Edit ' + s.name : 'Add Sponsor';
     $('spName').value = s?.name || '';
     $('spWebsite').value = s?.website_url || '';
+    $('spAbout').value = s?.about || '';
     $('spUntil').value = s?.show_until || '';
     $('spActive').checked = s ? !!+s.is_active : true;
     $('spLogo').value = '';
@@ -286,6 +290,7 @@
     fd.append('tier', tier);
     fd.append('custom_label', tier === 'custom' ? custom : '');
     fd.append('website_url', $('spWebsite').value.trim());
+    fd.append('about', $('spAbout').value.trim());
     fd.append('show_until', $('spUntil').value);
     fd.append('is_active', $('spActive').checked ? '1' : '0');
     if (file) fd.append('logo', file);

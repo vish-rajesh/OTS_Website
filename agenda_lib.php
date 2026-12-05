@@ -121,7 +121,7 @@ function agendaDisplayUrl(string $url, int $width = 1600): string {
 /** "Saturday, November 1, 2026 · 5:00 PM – 10:00 PM" */
 function agendaWhen(array $ev): string {
     $parts = [];
-    if (!empty($ev['event_date']) && strtotime($ev['event_date'])) $parts[] = date('l, F j, Y', strtotime($ev['event_date']));
+    if (!empty($ev['event_date']) && strtotime($ev['event_date'])) $parts[] = date('l', strtotime($ev['event_date'])) . ', ' . fmtDate($ev['event_date']);
     if (!empty($ev['event_time'])) $parts[] = $ev['event_time'] . (!empty($ev['event_end_time']) ? ' – ' . $ev['event_end_time'] : '');
     return implode(' · ', $parts);
 }

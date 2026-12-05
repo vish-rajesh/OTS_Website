@@ -3,9 +3,8 @@
  * verify.php — Ottawa Tamil Sangam · Email Verification
  *
  * This page has no UI of its own. It processes the verification token and
- * immediately redirects the visitor back to a normal, fully-styled page
- * (the home page for guests, the dashboard for logged-in users) with a
- * banner explaining the result.
+ * sends the visitor to the home page with a banner explaining the result;
+ * guests also get the sign-in box, open and ready.
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/auth.php';
@@ -19,7 +18,7 @@ $token = trim($_GET['token'] ?? '');
 // Build the redirect target from this script's own directory so it works no
 // matter where the site is installed and even if the link has extra path parts.
 $dir  = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
-$page = $currentUser ? 'dashboard.php' : 'index.php';
+$page = 'index.php';
 $home = ($dir === '' ? '' : $dir) . '/' . $page;
 
 if ($token === '') {
@@ -30,8 +29,7 @@ if ($token === '') {
 $result = authVerifyEmail($token);
 
 if ($result['success']) {
-    // Guests land on the home page with the login modal open; logged-in users
-    // go to their dashboard. Either way they see a green success banner.
+    // The home page shows a green banner; guests also get the sign-in box, open.
     header('Location: ' . $home . '?verified=1');
     exit;
 }

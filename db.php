@@ -358,34 +358,6 @@ function _initSchema(PDO $db): void {
     )");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_agenda_event ON event_agenda_images(event_id, display_order)");
 
-    // Member IDs: OTS-0001, OTS-0002, ... for every account, in the order accounts
-    // were created. A counter keeps the last number handed out, so a number is
-    // never given to anyone else even after its account is deleted, and a trigger
-    // numbers each new account however it is created (sign-up, invite, Zeffy).
-    $db->exec("CREATE TABLE IF NOT EXISTS member_number_seq (id INTEGER PRIMARY KEY CHECK (id = 1), last INTEGER NOT NULL)");
-    $db->beginTransaction();
-    try {
-        // Only the first run inserts the counter row; that run renumbers existing accounts.
-        if ($db->exec("INSERT OR IGNORE INTO member_number_seq (id, last) VALUES (1, 0)") === 1) {
-            $ids = $db->query("SELECT id FROM users ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
-            $upd = $db->prepare("UPDATE users SET membership_number=? WHERE id=?");
-            $n = 0;
-            foreach ($ids as $id) $upd->execute([sprintf('OTS-%04d', ++$n), $id]);
-            $db->prepare("UPDATE member_number_seq SET last=? WHERE id=1")->execute([$n]);
-        }
-        $db->commit();
-    } catch (Throwable $e) {
-        $db->rollBack();
-        throw $e;
-    }
-    $db->exec("CREATE TRIGGER IF NOT EXISTS users_member_number AFTER INSERT ON users
-        BEGIN
-            UPDATE member_number_seq SET last = last + 1 WHERE id = 1;
-            UPDATE users SET membership_number = printf('OTS-%04d', (SELECT last FROM member_number_seq WHERE id = 1))
-             WHERE id = NEW.id;
-        END");
-    try { $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_membership_number ON users(membership_number)"); } catch (PDOException) {}
-
     // account_status:
     //   'active'   normal.
     //   'inactive' deactivated, by the member themselves or an organiser. Every record is kept, but the
@@ -410,6 +382,90 @@ function _initSchema(PDO $db): void {
     try { $db->exec("ALTER TABLE users ADD COLUMN committee_title TEXT NOT NULL DEFAULT ''"); } catch (PDOException) {}
     // extra_roles: JSON array of additional roles beyond the primary role column
     try { $db->exec("ALTER TABLE users ADD COLUMN extra_roles TEXT NOT NULL DEFAULT '[]'"); } catch (PDOException) {}
+
+    // When the person last opened the News and Events pages: newer items get a "New" mark in the menu.
+    try { $db->exec("ALTER TABLE users ADD COLUMN seen_news_at DATETIME"); } catch (PDOException) {}
+    try { $db->exec("ALTER TABLE users ADD COLUMN seen_events_at DATETIME"); } catch (PDOException) {}
+    // A member deleting their own account confirms from an emailed link: sha256 of its code, and when it expires.
+    try { $db->exec("ALTER TABLE users ADD COLUMN delete_token TEXT"); } catch (PDOException) {}
+    try { $db->exec("ALTER TABLE users ADD COLUMN delete_expires DATETIME"); } catch (PDOException) {}
+
+    _memberIds($db);
+    _migrations($db);
+}
+
+/**
+ * Member IDs: five digits, like 10008. The last four digits are the account's own number (member_seq),
+ * handed out once in sign-up order and never reused, even after the account is deleted. The first digit
+ * is 1 for a member and 9 for everyone else, and changes with the membership: 10008 and 90008 are the same
+ * account at different times, and no two accounts can ever show the same ID. Triggers keep it right however
+ * the account is created or its membership changes (sign-up, invite, Zeffy, an organiser).
+ */
+const MEMBER_ID_SQL = "(CASE WHEN membership_status='active' OR role='member' OR extra_roles LIKE '%\"member\"%'
+                         THEN '1' ELSE '9' END) || printf('%04d', member_seq)";
+
+function _memberIds(PDO $db): void {
+    $db->exec("CREATE TABLE IF NOT EXISTS member_number_seq (id INTEGER PRIMARY KEY CHECK (id = 1), last INTEGER NOT NULL)");
+    try { $db->exec("ALTER TABLE users ADD COLUMN member_seq INTEGER"); $first = true; } catch (PDOException) { $first = false; }
+    if ($first) {
+        // Once: each account keeps its number from the old OTS-0008 IDs; any without one is numbered after them.
+        $db->beginTransaction();
+        try {
+            $db->exec("DROP TRIGGER IF EXISTS users_member_number");
+            $db->exec("INSERT OR IGNORE INTO member_number_seq (id, last) VALUES (1, 0)");
+            $db->exec("UPDATE users SET member_seq = CAST(substr(membership_number, 5) AS INTEGER)
+                       WHERE membership_number GLOB 'OTS-[0-9]*'");
+            $last = max((int)$db->query("SELECT last FROM member_number_seq WHERE id=1")->fetchColumn(),
+                        (int)$db->query("SELECT COALESCE(MAX(member_seq), 0) FROM users")->fetchColumn());
+            $set = $db->prepare("UPDATE users SET member_seq=? WHERE id=?");
+            foreach ($db->query("SELECT id FROM users WHERE member_seq IS NULL ORDER BY id")->fetchAll(PDO::FETCH_COLUMN) as $id) {
+                $set->execute([++$last, $id]);
+            }
+            $db->prepare("UPDATE member_number_seq SET last=? WHERE id=1")->execute([$last]);
+            $db->exec("UPDATE users SET membership_number = " . MEMBER_ID_SQL);
+            $db->commit();
+        } catch (Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
+    }
+    $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_member_seq ON users(member_seq)");
+    try { $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_membership_number ON users(membership_number)"); } catch (PDOException) {}
+    $db->exec("CREATE TRIGGER IF NOT EXISTS users_member_id_new AFTER INSERT ON users
+        BEGIN
+            UPDATE member_number_seq SET last = last + 1 WHERE id = 1;
+            UPDATE users SET member_seq = (SELECT last FROM member_number_seq WHERE id = 1) WHERE id = NEW.id;
+            UPDATE users SET membership_number = " . MEMBER_ID_SQL . " WHERE id = NEW.id;
+        END");
+    $db->exec("CREATE TRIGGER IF NOT EXISTS users_member_id_status AFTER UPDATE OF membership_status, role, extra_roles ON users
+        BEGIN
+            UPDATE users SET membership_number = " . MEMBER_ID_SQL . " WHERE id = NEW.id;
+        END");
+}
+
+/**
+ * One-time data changes, each run once and recorded in schema_migrations (checked with a read first,
+ * so ordinary page loads don't write).
+ */
+function _migrations(PDO $db): void {
+    $db->exec("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, ran_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
+    $done = array_flip($db->query("SELECT name FROM schema_migrations")->fetchAll(PDO::FETCH_COLUMN));
+    $steps = [
+        // Posts are now either an announcement or news.
+        '2026-12-post-types' => fn() => $db->exec("UPDATE posts SET post_type='announcement' WHERE post_type NOT IN ('announcement','news')"),
+    ];
+    foreach ($steps as $name => $run) {
+        if (isset($done[$name])) continue;
+        $db->beginTransaction();
+        try {
+            $run();
+            $db->prepare("INSERT INTO schema_migrations (name) VALUES (?)")->execute([$name]);
+            $db->commit();
+        } catch (Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
+    }
 }
 
 function _seedDefaults(PDO $db): void {

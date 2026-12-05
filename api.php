@@ -123,7 +123,7 @@ try {
                 break;
             }
             $email = strtolower(trim($norm['buyer_email'] ?? ''));
-            if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            if ($email === '' || !validEmail($email)) {
                 // Respond 2xx so Zeffy doesn't retry a payload we simply can't map.
                 echo json_encode(['success' => false, 'error' => 'No valid buyer email found in payload. Check the "last received payload" in Admin → Memberships to adjust field mapping.']);
                 break;
@@ -168,7 +168,7 @@ try {
             $db = getDB();
             // Drafts too for the people who write posts (same roles as create/update_post), so they can finish them.
             $viewer    = getCurrentUser();
-            $published = isset($_GET['all']) && $viewer && userHasRole($viewer, ['admin', 'coordinator', 'social_media'])
+            $published = isset($_GET['all']) && $viewer && userHasRole($viewer, POST_MANAGE_ROLES)
                        ? '' : 'WHERE is_published=1';
             $rows = $db->query("SELECT p.*, u.first_name||' '||u.last_name AS author_name,
                                        u.role AS author_role, u.extra_roles AS author_extra_roles, u.committee_title AS author_committee_title
@@ -556,13 +556,8 @@ try {
             requireMethod('POST');
             $user = requireLogin();
             $db   = getDB();
-            $upd  = $db->prepare("UPDATE users SET first_name=?,last_name=?,phone=? WHERE id=?");
-            $upd->execute([
-                trim($input['first_name'] ?? $user['first_name']),
-                trim($input['last_name']  ?? $user['last_name']),
-                trim($input['phone']      ?? ''),
-                $user['id'],
-            ]);
+            // Names can't be changed here (an admin can correct them); only the phone number and password.
+            $db->prepare("UPDATE users SET phone=? WHERE id=?")->execute([trim((string)($input['phone'] ?? '')), $user['id']]);
             if (!empty($input['new_password'])) {
                 if (strlen($input['new_password']) < 8) {
                     echo json_encode(['success'=>false,'error'=>'Password must be 8+ chars']); break;
@@ -720,7 +715,7 @@ try {
             requireMethod('POST');
             requireRole('admin');
             $recip = trim($input['contact_recipient_email'] ?? '');
-            if (!filter_var($recip, FILTER_VALIDATE_EMAIL)) {
+            if (!validEmail($recip)) {
                 echo json_encode(['success'=>false,'error'=>'Invalid email address']); break;
             }
             putSetting('contact_recipient_email', $recip);
@@ -729,18 +724,23 @@ try {
 
         case 'send_contact_message':
             requireMethod('POST');
-            $firstName = trim($input['first_name'] ?? '');
-            $lastName  = trim($input['last_name']  ?? '');
-            $senderEmail = trim($input['email']    ?? '');
-            $message   = trim($input['message']    ?? '');
-            if (!$firstName || !$lastName || !$senderEmail || !$message) {
-                echo json_encode(['success'=>false,'error'=>'All fields are required']); break;
+            // Names go into the email's subject line: no line breaks or other control characters.
+            $oneLine   = fn($v) => trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)$v));
+            $firstName = $oneLine($input['first_name'] ?? '');
+            $lastName  = $oneLine($input['last_name']  ?? '');
+            $senderEmail = trim((string)($input['email'] ?? ''));
+            $message   = trim((string)($input['message'] ?? ''));
+            if ($firstName === '' || $lastName === '' || $senderEmail === '' || $message === '') {
+                echo json_encode(['success'=>false,'error'=>'Please fill in every field.']); break;
             }
-            if (!filter_var($senderEmail, FILTER_VALIDATE_EMAIL)) {
-                echo json_encode(['success'=>false,'error'=>'Invalid email address']); break;
+            if (mb_strlen($firstName) > 100 || mb_strlen($lastName) > 100) {
+                echo json_encode(['success'=>false,'error'=>'Names can be up to 100 characters.']); break;
             }
-            if (strlen($message) > 5000) {
-                echo json_encode(['success'=>false,'error'=>'Message is too long (5000 characters max).']); break;
+            if (!validEmail($senderEmail)) {
+                echo json_encode(['success'=>false,'error'=>'Enter a valid email address, like name@example.com.']); break;
+            }
+            if (mb_strlen($message) > CONTACT_MESSAGE_MAX) {
+                echo json_encode(['success'=>false,'error'=>'Your message is too long. Keep it under ' . number_format(CONTACT_MESSAGE_MAX) . ' characters.']); break;
             }
 
             // Store the message first so it's captured even if the email fails.
@@ -752,7 +752,10 @@ try {
             $recip   = getSetting('contact_recipient_email', 'admin@ottawatamilsangam.com');
             $subject = 'OTS Website Email from ' . $firstName . ' ' . $lastName;
             $msgHtml = nl2br(htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
-            $body = mailBody($subject, <<<HTML
+            $replyName = $firstName . ' ' . $lastName;
+            $firstName = htmlspecialchars($firstName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');   // from here on: inside HTML
+            $lastName  = htmlspecialchars($lastName,  ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $body = mailBody(htmlspecialchars($subject, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), <<<HTML
               <h2>New Message from {$firstName} {$lastName}</h2>
               <table style="border-collapse:collapse;margin-bottom:20px;font-size:.95rem">
                 <tr>
@@ -771,7 +774,7 @@ HTML);
             // Add Reply-To header so admin can reply directly
             // We re-use sendMail but need reply-to — pass senderEmail as "name" in a custom call
             // Workaround: override MAIL_FROM in header via custom send
-            $sent = _sendContactMail($recip, $subject, $body, $senderEmail, $firstName . ' ' . $lastName);
+            $sent = _sendContactMail($recip, $subject, $body, $senderEmail, $replyName);
             if ($sent) {
                 $db->prepare("UPDATE contact_messages SET emailed=1 WHERE id=?")->execute([$msgRowId]);
             }
@@ -981,54 +984,34 @@ HTML);
             break;
 
         case 'create_post':
-            requireMethod('POST');
-            requireRole(['admin', 'coordinator', 'social_media']);
-            $user = getCurrentUser();
-            $db   = getDB();
-            $ins  = $db->prepare(
-                "INSERT INTO posts (title,content,image_path,post_type,is_published,created_by) VALUES (?,?,?,?,?,?)"
-            );
-            $ins->execute([
-                trim($input['title'] ?? ''),
-                $input['content'] ?? '',
-                $input['image_path'] ?? '',
-                $input['post_type'] ?? 'announcement',
-                (int)($input['is_published'] ?? 1),
-                $user['id'],
-            ]);
-            echo json_encode(['success' => true, 'id' => $db->lastInsertId()]);
-            break;
-
         case 'update_post':
+            // Any post organiser can write, edit and delete every post (it's the team's news, not one person's).
             requireMethod('POST');
-            requireRole(['admin', 'coordinator', 'social_media']);
-            $db = getDB();
-            $upd = $db->prepare(
-                "UPDATE posts SET title=?,content=?,image_path=?,post_type=?,is_published=?,updated_at=CURRENT_TIMESTAMP WHERE id=?"
-            );
-            $upd->execute([
-                trim($input['title'] ?? ''),
-                $input['content'] ?? '',
-                $input['image_path'] ?? '',
-                $input['post_type'] ?? 'announcement',
-                (int)($input['is_published'] ?? 1),
-                (int)($input['id'] ?? 0),
-            ]);
-            echo json_encode(['success' => true]);
+            $user = requireRole(POST_MANAGE_ROLES);
+            $db   = getDB();
+            $title = trim((string)($input['title'] ?? ''));
+            $type  = (string)($input['post_type'] ?? 'announcement');
+            if ($title === '') { echo json_encode(['success' => false, 'error' => 'Add a title.']); break; }
+            if (!isset(POST_TYPES[$type])) { echo json_encode(['success' => false, 'error' => 'Choose Announcement or News.']); break; }
+            $vals = [$title, (string)($input['content'] ?? ''), (string)($input['image_path'] ?? ''), $type,
+                     (int)($input['is_published'] ?? 0) ? 1 : 0];
+            if ($action === 'create_post') {
+                $db->prepare("INSERT INTO posts (title,content,image_path,post_type,is_published,created_by) VALUES (?,?,?,?,?,?)")
+                   ->execute([...$vals, $user['id']]);
+                echo json_encode(['success' => true, 'id' => $db->lastInsertId()]);
+                break;
+            }
+            $upd = $db->prepare("UPDATE posts SET title=?,content=?,image_path=?,post_type=?,is_published=?,updated_at=CURRENT_TIMESTAMP WHERE id=?");
+            $upd->execute([...$vals, (int)($input['id'] ?? 0)]);
+            echo json_encode($upd->rowCount() ? ['success' => true] : ['success' => false, 'error' => 'That post no longer exists.']);
             break;
 
         case 'delete_post':
             requireMethod('POST');
-            requireRole(['admin', 'coordinator', 'social_media']);
-            $db = getDB();
-            $user = getCurrentUser();
-            // Non-admin roles can only delete their own posts
-            if (in_array($user['role'], ['coordinator', 'social_media'], true)) {
-                $db->prepare("DELETE FROM posts WHERE id=? AND created_by=?")->execute([(int)$input['id'], $user['id']]);
-            } else {
-                $db->prepare("DELETE FROM posts WHERE id=?")->execute([(int)$input['id']]);
-            }
-            echo json_encode(['success' => true]);
+            requireRole(POST_MANAGE_ROLES);
+            $del = getDB()->prepare("DELETE FROM posts WHERE id=?");
+            $del->execute([(int)($input['id'] ?? 0)]);
+            echo json_encode($del->rowCount() ? ['success' => true] : ['success' => false, 'error' => 'That post was already deleted.']);
             break;
 
         case 'update_site_content':
@@ -1167,6 +1150,7 @@ HTML);
             $tier  = (string)($_POST['tier'] ?? '');
             $site  = trim((string)($_POST['website_url'] ?? ''));
             $until = trim((string)($_POST['show_until'] ?? ''));
+            $about = trim(preg_replace('/[ \t]+/', ' ', strip_tags((string)($_POST['about'] ?? ''))));
             $active = !empty($_POST['is_active']) && $_POST['is_active'] !== '0' ? 1 : 0;
             if ($name === '' || mb_strlen($name) > 120) { echo json_encode(['success' => false, 'error' => 'Enter the sponsor\'s name (up to 120 characters).']); break; }
             if (!isset(SPONSOR_TIERS[$tier])) { echo json_encode(['success' => false, 'error' => 'Choose a sponsor type.']); break; }
@@ -1175,6 +1159,7 @@ HTML);
             if ($tier === 'custom' && ($customLabel === '' || mb_strlen($customLabel) > SPONSOR_CUSTOM_LABEL_MAX)) {
                 echo json_encode(['success' => false, 'error' => 'Enter the label to show on the logo (up to ' . SPONSOR_CUSTOM_LABEL_MAX . ' characters), for example Media Partner.']); break;
             }
+            if (mb_strlen($about) > SPONSOR_ABOUT_MAX) { echo json_encode(['success' => false, 'error' => 'Keep "About" to ' . SPONSOR_ABOUT_MAX . ' characters.']); break; }
             $cleanSite = sponsorCleanWebsite($site);
             if ($site !== '' && $cleanSite === '') { echo json_encode(['success' => false, 'error' => 'The website doesn\'t look like a web address. Use something like example.com, or leave it blank.']); break; }
             if ($until !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $until)) { echo json_encode(['success' => false, 'error' => 'Pick a valid "show until" date, or leave it blank.']); break; }
@@ -1196,12 +1181,12 @@ HTML);
                 // Moving to another tier puts it at the end of that tier.
                 $order = (int)$old['display_order'];
                 if ($old['tier'] !== $tier) { $o = $db->prepare("SELECT COALESCE(MAX(display_order),0)+1 FROM sponsors WHERE tier=?"); $o->execute([$tier]); $order = (int)$o->fetchColumn(); }
-                $db->prepare("UPDATE sponsors SET name=?, tier=?, custom_label=?, logo_url=?, public_id=?, website_url=?, show_until=?, is_active=?, display_order=?, updated_at=CURRENT_TIMESTAMP WHERE id=?")
-                   ->execute([$name, $tier, $customLabel, $logo, $pid, $cleanSite, $until ?: null, $active, $order, $id]);
+                $db->prepare("UPDATE sponsors SET name=?, tier=?, custom_label=?, logo_url=?, public_id=?, website_url=?, about=?, show_until=?, is_active=?, display_order=?, updated_at=CURRENT_TIMESTAMP WHERE id=?")
+                   ->execute([$name, $tier, $customLabel, $logo, $pid, $cleanSite, $about, $until ?: null, $active, $order, $id]);
             } else {
                 $o = $db->prepare("SELECT COALESCE(MAX(display_order),0)+1 FROM sponsors WHERE tier=?"); $o->execute([$tier]);
-                $db->prepare("INSERT INTO sponsors (name, tier, custom_label, logo_url, public_id, website_url, show_until, is_active, display_order, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)")
-                   ->execute([$name, $tier, $customLabel, $logo, $pid, $cleanSite, $until ?: null, $active, (int)$o->fetchColumn(), $user['id']]);
+                $db->prepare("INSERT INTO sponsors (name, tier, custom_label, logo_url, public_id, website_url, about, show_until, is_active, display_order, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+                   ->execute([$name, $tier, $customLabel, $logo, $pid, $cleanSite, $about, $until ?: null, $active, (int)$o->fetchColumn(), $user['id']]);
                 $id = (int)$db->lastInsertId();
             }
             echo json_encode(['success' => true, 'id' => $id]);
@@ -1411,7 +1396,7 @@ HTML);
             // New user
             if (!$id) {
                 $email = strtolower(trim($input['email'] ?? ''));
-                if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                if (!$email || !validEmail($email)) {
                     echo json_encode(['success'=>false,'error'=>'Valid email required']); break;
                 }
                 $exists = $db->prepare("SELECT id FROM users WHERE email=?")->execute([$email]);
@@ -1433,7 +1418,7 @@ HTML);
                 ]);
                 echo json_encode(['success'=>true,'id'=>$db->lastInsertId()]);
             } else {
-                if (!filter_var(strtolower(trim($input['email'] ?? '')), FILTER_VALIDATE_EMAIL)) {
+                if (!validEmail(strtolower(trim($input['email'] ?? '')))) {
                     echo json_encode(['success'=>false,'error'=>'Valid email required']); break;
                 }
                 // Update — membership coordinator cannot change roles to admin/coordinator
@@ -1479,22 +1464,37 @@ HTML);
             echo json_encode(['success'=>true]);
             break;
 
-        case 'deactivate_my_account':
-            // A member closing their own account. Their records are kept and only an admin can turn
-            // it back on, so they confirm with their password (not just a click on a signed-in screen).
+        case 'request_account_deletion':
+            // A member deleting their own account: password first, then a link by email to confirm.
             requireMethod('POST');
             $me = requireLogin();
             if (isAdmin($me)) {
-                echo json_encode(['success'=>false,'error'=>'Admin accounts can\'t be deactivated from here. Ask another admin to do it in User Management.']); break;
+                echo json_encode(['success'=>false,'error'=>'Admin accounts can\'t be deleted here. Ask another admin.']); break;
             }
             $db = getDB();
             $pw = $db->prepare("SELECT password FROM users WHERE id=?");
             $pw->execute([$me['id']]);
             if (!password_verify((string)($input['password'] ?? ''), (string)$pw->fetchColumn())) {
-                echo json_encode(['success'=>false,'error'=>'That password isn\'t right. Please try again.']); break;
+                echo json_encode(['success'=>false,'error'=>'That password isn\'t right.']); break;
             }
-            accountSetStatus($db, (int)$me['id'], 'inactive', (int)$me['id']);
-            authLogout();
+            $code = bin2hex(random_bytes(32));
+            $db->prepare("UPDATE users SET delete_token=?, delete_expires=? WHERE id=?")
+               ->execute([hash('sha256', $code), date('Y-m-d H:i:s', time() + ACCOUNT_DELETE_EXPIRES), $me['id']]);
+            if (!mailAccountDeletion($me['email'], trim($me['first_name']), $code)) {
+                echo json_encode(['success'=>false,'error'=>'We couldn\'t send the email. Please try again later.']); break;
+            }
+            echo json_encode(['success'=>true, 'email'=>$me['email']]);
+            break;
+
+        case 'confirm_account_deletion':
+            // From the emailed link (delete_account.php). Posted from that page, never on just opening the
+            // link, so an email program checking links can't delete anyone.
+            requireMethod('POST');
+            $db   = getDB();
+            $user = accountForDeleteCode($db, (string)($input['token'] ?? ''));
+            if (!$user) { echo json_encode(['success'=>false,'error'=>'This link has expired or was already used.']); break; }
+            accountErase($db, (int)$user['id'], (int)$user['id']);
+            if ((int)($_SESSION['user_id'] ?? 0) === (int)$user['id']) authLogout();
             echo json_encode(['success'=>true]);
             break;
 
@@ -1525,7 +1525,7 @@ HTML);
             $email = strtolower(trim($input['email'] ?? ''));
             $first = trim($input['first_name'] ?? '');
             $last  = trim($input['last_name'] ?? '');
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { echo json_encode(['success'=>false,'error'=>'Enter a valid email address.']); break; }
+            if (!validEmail($email)) { echo json_encode(['success'=>false,'error'=>'Enter a valid email address.']); break; }
             if ($first === '') { echo json_encode(['success'=>false,'error'=>'First name is required.']); break; }
 
             $labels = ['admin'=>'Admin','coordinator'=>'Coordinator','cultural_coordinator'=>'Cultural Coordinator',
@@ -1669,7 +1669,7 @@ HTML);
             requireMethod('POST');
             requireRole('admin');
             $db = getDB();
-            if (!filter_var(strtolower(trim($input['email'] ?? '')), FILTER_VALIDATE_EMAIL)) {
+            if (!validEmail(strtolower(trim($input['email'] ?? '')))) {
                 echo json_encode(['success'=>false,'error'=>'Enter a valid email address.']); break;
             }
             $upd = $db->prepare(
@@ -1724,34 +1724,7 @@ HTML);
             $found = $db->prepare("SELECT 1 FROM users WHERE id=? AND account_status<>'deleted'");
             $found->execute([$uid]);
             if (!$found->fetch()) { echo json_encode(['success'=>false,'error'=>'That account has already been deleted.']); break; }
-            $db->beginTransaction();
-            try {
-                // Zeffy sales are Zeffy's records (the hourly pull would bring them back anyway): they
-                // stay in Zeffy Sales under the buyer's email, and attach again if that email signs up.
-                zeffyReleasePurchases($db, $uid);
-                foreach (['zeffy_purchases', 'memberships', 'tickets', 'event_form_submissions'] as $t) {
-                    $db->prepare("DELETE FROM $t WHERE user_id=?")->execute([$uid]);   // form answers go with their submission
-                }
-                // Announcements, events and pages they wrote as an organiser stay (without their name).
-                // auto_accounts keeps its row so an account is never created for this email again.
-                $db->prepare(
-                    // The email column must stay unique and filled: "deleted#89" isn't an email address, so
-                    // no sign-up or invite (which all check the format) can ever claim it first.
-                    "UPDATE users SET email='deleted#'||id, password='', first_name='', last_name='',
-                            role='non_member', extra_roles='[]', committee_title='', phone=NULL,
-                            membership_expiry=NULL, membership_status='none', email_verified=0,
-                            verification_token=NULL, verification_expires=NULL, reset_token=NULL, reset_expires=NULL,
-                            login_attempts=0, locked_until=NULL, must_change_password=0, invite_pending=0, invited_at=NULL,
-                            zeffy_email=NULL, zeffy_synced_at=NULL, zeffy_verified=0,
-                            zeffy_email_pending=NULL, zeffy_email_token=NULL, zeffy_email_expires=NULL,
-                            account_status='deleted', status_changed_at=CURRENT_TIMESTAMP, status_changed_by=?
-                     WHERE id=?"
-                )->execute([(int)$me['id'], $uid]);
-                $db->commit();
-            } catch (Throwable $e) {
-                $db->rollBack();
-                throw $e;
-            }
+            accountErase($db, $uid, (int)$me['id']);
             echo json_encode(['success' => true]);
             break;
 
@@ -1868,7 +1841,8 @@ HTML);
             $rows = [];
 
             $linked = $db->query(
-                "SELECT p.*, u.first_name||' '||u.last_name AS account_name, u.email AS account_email
+                "SELECT p.*, u.first_name||' '||u.last_name AS account_name, u.email AS account_email,
+                        u.membership_number AS account_member_id
                  FROM zeffy_purchases p JOIN users u ON p.user_id=u.id"
             )->fetchAll();
             foreach ($linked as $p) {
@@ -1884,6 +1858,7 @@ HTML);
                     'status'      => $p['status'],
                     'bought_at'   => $p['bought_at'],
                     'family'      => $d['family'],
+                    'member_id'   => (string)$p['account_member_id'],
                     'has_account' => true,
                 ];
             }
@@ -1902,6 +1877,7 @@ HTML);
                     'status'      => $p['status'],
                     'bought_at'   => $p['bought_at'],
                     'family'      => $d['family'],
+                    'member_id'   => $d['entered_member_id'],   // as typed on the Zeffy form (no account yet)
                     'has_account' => false,
                 ];
             }
@@ -2025,7 +2001,7 @@ HTML);
                 }
 
                 $email = strtolower(trim($norm['buyer_email'] ?? ''));
-                if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                if ($email === '' || !validEmail($email)) {
                     $stats['skipped']++;
                     continue;
                 }
@@ -2086,7 +2062,17 @@ HTML);
                 'history'    => array_slice($all, 1),
                 'primary'    => trim($user['first_name'] . ' ' . $user['last_name']),
                 'status'     => $user['membership_status'] ?? 'none',
+                'summary'    => membershipSummary($db, $user),
             ]);
+            break;
+
+        case 'mark_seen':
+            // The person opened News or Events: newer items there stop showing "New" in the menu.
+            requireMethod('POST');
+            $me   = getCurrentUser();
+            $what = ['news' => 'seen_news_at', 'events' => 'seen_events_at'][$input['what'] ?? ''] ?? null;
+            if ($me && $what) getDB()->prepare("UPDATE users SET $what=CURRENT_TIMESTAMP WHERE id=?")->execute([$me['id']]);
+            echo json_encode(['success' => true]);
             break;
 
         case 'cancel_membership':

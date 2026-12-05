@@ -367,6 +367,28 @@ HTML);
 }
 
 /**
+ * Confirm a member's request to delete their own account. Nothing is deleted until they open the
+ * link and press the button on that page.
+ */
+function mailAccountDeletion(string $to, string $name, string $code): bool {
+    $link    = SITE_URL . '/delete_account.php?token=' . urlencode($code);
+    $subject = 'Confirm: delete your ' . SITE_NAME . ' account';
+    $safe    = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
+    $hours   = (int)round(ACCOUNT_DELETE_EXPIRES / 3600);
+    $body    = mailBody('Delete your account', <<<HTML
+      <h2>Delete your account?</h2>
+      <p>Hi {$safe},</p>
+      <p>To finish deleting your Ottawa Tamil Sangam account, open this link and confirm.</p>
+      <p style="text-align:center">
+        <a href="{$link}" class="btn">Delete My Account</a>
+      </p>
+      <p style="color:#6b7280;font-size:.85rem">The link works for {$hours} hours. If you didn't ask for this, ignore this email and your account stays as it is.</p>
+      <p style="word-break:break-all;font-size:.8rem;color:#9ca3af">Or paste this link: {$link}</p>
+HTML);
+    return sendMail($to, $name, $subject, $body);
+}
+
+/**
  * Send an admin-created account invitation with a link to set a password.
  */
 function mailInvite(string $to, string $name, string $access, string $token): bool {
@@ -448,7 +470,7 @@ function mailAutoAccount(string $to, string $name, string $kind, string $tempPas
     // Membership + tickets summary
     $rows = '';
     if (!empty($summary['plan'])) {
-        $exp = !empty($summary['expires']) ? ' &middot; valid until ' . $h(date('F j, Y', strtotime($summary['expires']))) : '';
+        $exp = !empty($summary['expires']) ? ' &middot; valid until ' . $h(date('Y-M-d', strtotime($summary['expires']))) : '';
         $rows .= "<p style=\"margin:0 0 8px\"><strong>Membership:</strong> {$h($summary['plan'])}{$exp}</p>";
     }
     $tickets = $summary['tickets'] ?? [];

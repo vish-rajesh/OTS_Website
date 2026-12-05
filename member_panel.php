@@ -3,6 +3,8 @@ require_once __DIR__ . '/auth.php';
 $user = requireLogin();
 
 $isMember = isActiveMember($user);
+$summary  = membershipSummary(getDB(), $user);
+$renewUrl = membershipRegisterUrl();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -15,10 +17,11 @@ $isMember = isActiveMember($user);
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="stylesheet" href="<?= asset('styles.css') ?>"/>
   <link rel="stylesheet" href="<?= asset('admin_styles.css') ?>"/>
+  <script src="<?= asset('dates.js') ?>"></script>
   <script src="<?= asset('panel_mobile.js') ?>"></script>
   <script src="<?= asset('panel_confirm.js') ?>"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet"/>
 </head>
 <body class="panel-body">
 
@@ -28,21 +31,21 @@ $isMember = isActiveMember($user);
   <aside class="panel-sidebar">
     <div class="sidebar-brand">
       <a href="index.php" class="sidebar-home" title="Go to the website">
-        <img src="assets/ots_logo.png" alt="Ottawa Tamil Sangam website" onerror="this.style.display='none'" class="sidebar-logo"/>
+        <img src="assets/ots_logo_256.webp" alt="Ottawa Tamil Sangam website" onerror="this.style.display='none'" class="sidebar-logo"/>
         <span>OTS</span>
       </a>
-      <button class="sidebar-collapse-btn" id="sidebarToggle" type="button" aria-label="Toggle sidebar" title="Collapse / expand sidebar"><i class="bi bi-chevron-double-left"></i></button>
+      <button class="sidebar-collapse-btn" id="sidebarToggle" type="button" aria-label="Collapse or expand the menu" title="Collapse or expand the menu"><i class="bi bi-chevron-double-left"></i></button>
     </div>
     <nav class="sidebar-nav">
       <a href="#" class="sidebar-link active" data-tab="overview"><i class="bi bi-grid-1x2"></i> Overview</a>
       <a href="#" class="sidebar-link" data-tab="membership"><i class="bi bi-award"></i> My Membership</a>
       <a href="#" class="sidebar-link" data-tab="profile"><i class="bi bi-person-circle"></i> My Profile</a>
       <a href="#" class="sidebar-link" data-tab="tickets"><i class="bi bi-ticket-perforated"></i> My Tickets</a>
-      <a href="#" class="sidebar-link" data-tab="events"><i class="bi bi-calendar-event"></i> Browse Events</a>
+      <a href="#" class="sidebar-link" data-tab="events"><i class="bi bi-calendar-event"></i> Upcoming Events</a>
     </nav>
     <div class="sidebar-footer">
       <a href="index.php" class="sidebar-link"><i class="bi bi-house"></i> Back to Site</a>
-      <a href="#" id="logoutBtn" class="sidebar-link logout"><i class="bi bi-box-arrow-right"></i> Logout</a>
+      <a href="#" id="logoutBtn" class="sidebar-link logout"><i class="bi bi-box-arrow-right"></i> Log Out</a>
     </div>
   </aside>
 
@@ -51,10 +54,10 @@ $isMember = isActiveMember($user);
     <header class="panel-topbar">
       <div>
         <h1 class="panel-title">My Dashboard</h1>
-        <p class="panel-subtitle">Manage your membership and tickets</p>
+        <p class="panel-subtitle">Your membership and tickets</p>
       </div>
       <div class="topbar-user">
-        <span class="user-avatar-lg"><?= e(strtoupper(substr($user['first_name'],0,1))) ?></span>
+        <span class="user-avatar-lg"><?= e(strtoupper(mb_substr($user['first_name'], 0, 1))) ?></span>
         <div>
           <p class="topbar-name"><?= e($user['first_name'].' '.$user['last_name']) ?></p>
           <?php if ($isMember): ?>
@@ -71,48 +74,54 @@ $isMember = isActiveMember($user);
 
     <!-- ── Overview Tab ──────────────────────────────────────────────────── -->
     <section class="tab-panel active" id="tab-overview">
+      <?php if ($summary['state'] === 'ending'): ?>
+      <div class="panel-alert alert-warn mem-notice">
+        <i class="bi bi-exclamation-circle"></i>
+        <span>Your membership ends <?= $summary['days_left'] === 0 ? 'today' : ($summary['days_left'] === 1 ? 'tomorrow' : 'in ' . (int)$summary['days_left'] . ' days') ?>, on <?= e(fmtDate($summary['expires'])) ?>.</span>
+        <a href="<?= e($renewUrl) ?>" target="_blank" rel="noopener" class="btn-primary btn-sm">Renew Now</a>
+      </div>
+      <?php elseif ($summary['state'] === 'ended'): ?>
+      <div class="panel-alert alert-warn mem-notice">
+        <i class="bi bi-exclamation-circle"></i>
+        <span>Your membership ended on <?= e(fmtDate($summary['expires'])) ?>.</span>
+        <a href="<?= e($renewUrl) ?>" target="_blank" rel="noopener" class="btn-primary btn-sm">Renew Now</a>
+      </div>
+      <?php endif; ?>
+
       <div class="stats-row">
         <div class="stat-card-panel">
-          <i class="bi bi-ticket-perforated stat-icon"></i>
+          <i class="bi bi-award stat-icon" aria-hidden="true"></i>
           <div>
-            <p class="stat-num" id="stat-tickets">-</p>
-            <p class="stat-label">Total Tickets</p>
-          </div>
-        </div>
-        <div class="stat-card-panel">
-          <i class="bi bi-calendar-check stat-icon"></i>
-          <div>
-            <p class="stat-num" id="stat-events">-</p>
-            <p class="stat-label">Events Attended</p>
-          </div>
-        </div>
-        <div class="stat-card-panel">
-          <i class="bi bi-award stat-icon"></i>
-          <div>
-            <p class="stat-num" id="stat-plan">-</p>
+            <p class="stat-num"><?= e($summary['plan'] ?: ($summary['state'] === 'none' ? 'None' : 'Member')) ?></p>
             <p class="stat-label">Membership Plan</p>
           </div>
         </div>
         <div class="stat-card-panel">
-          <i class="bi bi-calendar2-check stat-icon"></i>
+          <i class="bi bi-calendar2-check stat-icon" aria-hidden="true"></i>
           <div>
-            <p class="stat-num" id="stat-expiry"><?= e($user['membership_expiry'] ?? 'N/A') ?></p>
-            <p class="stat-label">Expires</p>
+            <p class="stat-num"><?= e(fmtDate($summary['expires'], false, '-')) ?></p>
+            <p class="stat-label"><?= $summary['state'] === 'ended' ? 'Ended' : 'Valid Until' ?></p>
+          </div>
+        </div>
+        <div class="stat-card-panel">
+          <i class="bi bi-person-vcard stat-icon" aria-hidden="true"></i>
+          <div>
+            <p class="stat-num"><?= e($user['membership_number'] ?: '-') ?></p>
+            <p class="stat-label">Member ID</p>
           </div>
         </div>
       </div>
 
       <div class="panel-card">
-        <h3>Recent Tickets</h3>
+        <h3>Recent Purchases</h3>
         <div id="recentTickets"><p class="loading-text">Loading…</p></div>
       </div>
     </section>
 
     <!-- ── Membership Tab ───────────────────────────────────────────────── -->
     <section class="tab-panel" id="tab-membership">
-      <div class="panel-card" style="max-width:640px">
+      <div class="panel-card" style="max-width:680px">
         <h3>My Membership</h3>
-        <div id="memMsg" class="panel-alert" style="display:none"></div>
         <div id="membershipDetails"><p class="loading-text">Loading…</p></div>
       </div>
     </section>
@@ -124,39 +133,36 @@ $isMember = isActiveMember($user);
         <div id="profileMsg" class="panel-alert" style="display:none"></div>
         <div class="form-row">
           <div class="form-group">
-            <label>First Name</label>
-            <input type="text" id="pfFirstName" value="<?= e($user['first_name']) ?>"/>
+            <label for="pfFirstName">First Name</label>
+            <input type="text" id="pfFirstName" value="<?= e($user['first_name']) ?>" disabled/>
           </div>
           <div class="form-group">
-            <label>Last Name</label>
-            <input type="text" id="pfLastName" value="<?= e($user['last_name']) ?>"/>
+            <label for="pfLastName">Last Name</label>
+            <input type="text" id="pfLastName" value="<?= e($user['last_name']) ?>" disabled/>
           </div>
         </div>
         <div class="form-group">
-          <label>Email <small>(cannot be changed)</small></label>
-          <input type="email" value="<?= e($user['email']) ?>" disabled/>
+          <label for="pfEmail">Email</label>
+          <input type="email" id="pfEmail" value="<?= e($user['email']) ?>" disabled/>
+          <small class="field-note">To change your name or email, contact <a href="mailto:admin@ottawatamilsangam.com">admin@ottawatamilsangam.com</a>.</small>
         </div>
         <div class="form-group">
-          <label>Phone</label>
-          <input type="tel" id="pfPhone" value="<?= e($user['phone'] ?? '') ?>" placeholder="+1 613 555 0000"/>
+          <label for="pfPhone">Phone</label>
+          <input type="tel" id="pfPhone" value="<?= e($user['phone'] ?? '') ?>" placeholder="613 555 0000" autocomplete="tel"/>
         </div>
         <hr style="margin:20px 0;border-color:var(--border)"/>
         <h4 style="margin-bottom:12px">Change Password</h4>
         <div class="form-group">
-          <label>New Password <small>(leave blank to keep current)</small></label>
-          <input type="password" id="pfPassword" placeholder="New password (min 8 chars)"/>
+          <label for="pfPassword">New Password <small>(leave blank to keep your current one)</small></label>
+          <input type="password" id="pfPassword" placeholder="At least 8 characters" autocomplete="new-password"/>
         </div>
         <button class="btn-primary" id="saveProfile">Save Changes</button>
       </div>
-      <div class="panel-card" id="familyCard" style="max-width:560px;display:none">
-        <h3>Family Members</h3>
-        <div id="familyCardBody"></div>
-      </div>
       <?php if (!isAdmin($user)): ?>
       <div class="panel-card danger-card" style="max-width:560px">
-        <h3>Deactivate Account</h3>
-        <p>Deactivating signs you out and stops anyone signing in with your email. Your membership, tickets and purchase history are kept, but you can't turn the account back on yourself: an admin has to do it.</p>
-        <button class="btn-outline btn-outline-danger" id="deactivateMyAccount" type="button"><i class="bi bi-person-slash"></i> Deactivate my account…</button>
+        <h3>Delete Account</h3>
+        <p>Permanently deletes your account and its history. We'll email you a link to confirm.</p>
+        <button class="btn-outline btn-outline-danger" id="deleteMyAccount" type="button"><i class="bi bi-person-x"></i> Delete My Account…</button>
       </div>
       <?php endif; ?>
     </section>
@@ -166,19 +172,18 @@ $isMember = isActiveMember($user);
       <div class="panel-card">
         <div class="panel-card-header">
           <h3>My Tickets &amp; Purchases</h3>
-          <button class="btn-primary btn-sm" id="syncZeffyBtn"><i class="bi bi-arrow-repeat"></i> Sync from Zeffy</button>
+          <button class="btn-primary btn-sm" id="syncZeffyBtn"><i class="bi bi-arrow-repeat"></i> Check for New Purchases</button>
         </div>
         <div id="zeffySyncInfo" style="display:none" class="zeffy-sync-info"></div>
-        <div id="zeffyEmailNote" style="display:none" class="zeffy-email-note">
-          <p><i class="bi bi-info-circle"></i> Used a different email on Zeffy?
-            <input type="email" id="zeffyAltEmail" placeholder="your@zeffy-email.com" style="margin:0 8px;padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.85rem"/>
-            <button class="btn-sm btn-outline" id="saveZeffyEmail">Send confirmation link</button>
-          </p>
-          <p style="font-size:.8rem;color:#6b7280;margin-top:4px">We'll email that address a link. Its purchases are added once you confirm from that inbox.</p>
-          <p id="zeffyLinkStatus" style="font-size:.85rem;margin-top:6px;display:none"></p>
-        </div>
         <div id="zeffySyncMsg" class="panel-alert" style="display:none;margin-bottom:12px"></div>
         <div id="allTickets"><p class="loading-text">Loading…</p></div>
+        <div id="zeffyEmailNote" style="display:none" class="zeffy-email-note">
+          <p><i class="bi bi-info-circle"></i> Bought with a different email?
+            <input type="email" id="zeffyAltEmail" placeholder="that email address" aria-label="Email used on Zeffy" style="margin:0 8px;padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.85rem"/>
+            <button class="btn-sm btn-outline" id="saveZeffyEmail">Add It</button>
+          </p>
+          <p id="zeffyLinkStatus" style="font-size:.85rem;margin-top:6px;display:none"></p>
+        </div>
       </div>
     </section>
 
@@ -186,10 +191,8 @@ $isMember = isActiveMember($user);
     <section class="tab-panel" id="tab-events">
       <div class="panel-card">
         <h3>Upcoming Events</h3>
-        <?php if ($isMember): ?>
-        <p class="section-hint"><i class="bi bi-award text-gold"></i> As a member, you automatically get member pricing on all events.</p>
-        <?php else: ?>
-        <p class="section-hint"><i class="bi bi-info-circle"></i> You're seeing non-member prices. <a href="membership.php" style="color:var(--gold,#d4a73a);font-weight:600">Get a membership</a> for exclusive discounted pricing.</p>
+        <?php if (!$isMember): ?>
+        <p class="section-hint"><a href="membership.php" style="color:var(--gold,#d4a73a);font-weight:600">Become a member</a> for member prices.</p>
         <?php endif; ?>
         <div id="eventsList" class="events-grid-panel">
           <p class="loading-text">Loading…</p>
@@ -203,11 +206,9 @@ $isMember = isActiveMember($user);
 
 <script>
 const API = 'api.php';
-const USER_IS_MEMBER = <?= $isMember ? 'true' : 'false' ?>;
-let allTicketsData  = [];
+const RENEW_URL = <?= json_encode($renewUrl) ?>;
+const EVENT_DEFAULT_IMAGE = <?= json_encode(EVENT_DEFAULT_IMAGE) ?>;
 let siteTicketsData = []; // registered with the site's own "Register" button
-let allEventsData   = [];
-let membershipData  = null;
 
 async function api(action, data = null) {
   const opts = data
@@ -229,303 +230,127 @@ document.querySelectorAll('.sidebar-link[data-tab]').forEach(link => {
     if (tab === 'tickets')    loadTickets();
     if (tab === 'events')     loadEvents();
     if (tab === 'membership') loadMembership();
-    if (tab === 'profile')    loadFamilyCard();
   });
 });
 
-// ── Load data ─────────────────────────────────────────────────────────────
+const money = (n, cur) => (cur && cur !== 'CAD' ? cur + ' ' : '') + '$' + parseFloat(n || 0).toFixed(2);
+
+// ── Overview: the latest purchases ────────────────────────────────────────
 async function loadOverview() {
   const el = document.getElementById('recentTickets');
-
-  if (USER_IS_MEMBER) {
-    // Members: pull from Zeffy cache
-    const d = await api('zeffy_get_tickets');
-    if (d.success) {
-      allTicketsData = d.purchases || [];
-      document.getElementById('stat-tickets').textContent = allTicketsData.length;
-      document.getElementById('stat-events').textContent  = allTicketsData.length;
-    }
-    const recent = allTicketsData.slice(0, 5);
-    if (!recent.length) {
-      el.innerHTML = '<p class="empty-state">No Zeffy purchases synced yet. Go to <strong>My Tickets</strong> → <em>Sync from Zeffy</em>.</p>';
-    } else {
-      el.innerHTML = zeffyPurchasesTable(recent);
-    }
-    // Load membership plan name
-    const md = await api('get_my_membership');
-    if (md.success && md.membership) {
-      document.getElementById('stat-plan').textContent = md.membership.tier_name || 'Active';
-    } else {
-      document.getElementById('stat-plan').textContent = 'Active';
-    }
+  const [zd, sd] = await Promise.all([api('zeffy_get_tickets'), api('get_my_tickets')]);
+  const zeffy = zd.success ? (zd.purchases || []) : [];
+  const site  = sd.success ? (sd.tickets || []) : [];
+  if (zeffy.length) {
+    el.innerHTML = purchasesTable(zeffy.slice(0, 5));
+  } else if (site.length) {
+    el.innerHTML = siteTicketsTable(site.slice(0, 5));
   } else {
-    // Non-members: Zeffy event tickets plus any registered on this site
-    const [zd, d] = await Promise.all([api('zeffy_get_tickets'), api('get_my_tickets')]);
-    const zeffy = zd.success ? (zd.purchases || []) : [];
-    allTicketsData = d.success ? (d.tickets || []) : [];
-    document.getElementById('stat-tickets').textContent = zeffy.length + allTicketsData.length;
-    document.getElementById('stat-events').textContent  = zeffy.length + allTicketsData.length;
-    document.getElementById('stat-plan').textContent = 'None';
-    const recent = allTicketsData.slice(0, 5);
-    if (zeffy.length) {
-      el.innerHTML = zeffyPurchasesTable(zeffy.slice(0, 5)) + `
-        <div style="margin-top:16px;padding:16px;background:#fefce8;border:1.5px dashed #d4a73a;border-radius:10px">
-          <p style="margin:0;font-size:.9rem;color:#92400e"><i class="bi bi-award"></i> <strong>Become a member</strong> to unlock discounted ticket prices and exclusive events. <a href="membership.php" style="color:#92400e;font-weight:600;text-decoration:underline">Learn more →</a></p>
-        </div>`;
-    } else if (!recent.length) {
-      el.innerHTML = `<p class="empty-state">No tickets yet. <a href="events.php" style="color:var(--gold,#d4a73a);font-weight:600">Browse events</a> to get started.</p>
-        <div style="margin-top:16px;padding:16px;background:#fefce8;border:1.5px dashed #d4a73a;border-radius:10px">
-          <p style="margin:0;font-size:.9rem;color:#92400e"><i class="bi bi-award"></i> <strong>Become a member</strong> to unlock discounted ticket prices and exclusive events. <a href="membership.php" style="color:#92400e;font-weight:600;text-decoration:underline">Learn more →</a></p>
-        </div>`;
-    } else {
-      el.innerHTML = `<table class="data-table"><thead><tr><th>Event</th><th>Type</th><th>Qty</th><th>Total</th><th>Date</th></tr></thead>
-        <tbody>${recent.map(t => `
-          <tr>
-            <td>${esc(t.title||'Event')}</td>
-            <td>${esc(t.ticket_type||'Regular')}</td>
-            <td>${t.quantity||1}</td>
-            <td>$${parseFloat(t.total_price||0).toFixed(2)}</td>
-            <td>${t.purchase_date ? t.purchase_date.slice(0,10) : '-'}</td>
-          </tr>`).join('')}
-        </tbody></table>`;
-    }
+    el.innerHTML = `<p class="empty-state">No purchases yet. <a href="events.php" style="color:var(--gold,#d4a73a);font-weight:600">See upcoming events</a></p>`;
   }
 }
+
+function purchasesTable(rows) {
+  return `<table class="data-table"><thead><tr><th>Event</th><th>Ticket</th><th>Qty</th><th>Amount</th><th>Date</th></tr></thead>
+    <tbody>${rows.map(t => `
+      <tr>
+        <td><strong>${esc(t.form_title)}</strong></td>
+        <td>${esc(t.ticket_type || 'General')}</td>
+        <td>${+t.quantity || 1}</td>
+        <td>${money(t.amount, t.currency)}</td>
+        <td>${esc(otsDate(t.bought_at))}</td>
+      </tr>`).join('')}
+    </tbody></table>`;
+}
+
+function siteTicketsTable(rows) {
+  return `<table class="data-table"><thead><tr><th>Event</th><th>Type</th><th>Qty</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
+    <tbody>${rows.map(t => `
+      <tr>
+        <td><strong>${esc(t.title || 'Event')}</strong>${t.event_date ? `<br><small>${esc(otsDate(t.event_date))}</small>` : ''}</td>
+        <td>${esc(t.ticket_type || 'Regular')}</td>
+        <td>${+t.quantity || 1}</td>
+        <td>${money(t.total_price)}</td>
+        <td><span class="status-badge status-${esc((t.status || 'active').toLowerCase())}">${esc(t.status || 'active')}</span></td>
+        <td>${esc(otsDate(otsUtc(t.purchase_date)))}</td>
+      </tr>`).join('')}
+    </tbody></table>`;
+}
+
+// ── My Tickets ────────────────────────────────────────────────────────────
+let zeffyLinked = null; // confirmed second email, if any
 
 async function loadTickets() {
-  // Everyone sees their Zeffy purchases; tickets registered with the site's own
-  // button are listed underneath.
   const [d, site] = await Promise.all([api('zeffy_get_tickets'), api('get_my_tickets')]);
   siteTicketsData = site.tickets || [];
+  document.getElementById('zeffyEmailNote').style.display = 'block';
   if (!d.success) {
-    document.getElementById('allTickets').innerHTML = '<p class="empty-state">Could not load tickets. Try syncing from Zeffy.</p>';
-    showZeffySyncHint();
+    document.getElementById('allTickets').innerHTML = '<p class="empty-state">Couldn\'t load your purchases. Try "Check for New Purchases".</p>';
     return;
   }
-  const syncEl = document.getElementById('zeffySyncInfo');
-  if (d.synced_at) {
-    syncEl.style.display = 'flex';
-    syncEl.innerHTML = `<i class="bi bi-clock"></i> Last synced: ${new Date(d.synced_at.replace(' ', 'T')).toLocaleString()}`;
-  }
-  document.getElementById('zeffyEmailNote').style.display = 'block';
+  showSynced(d.synced_at);
   zeffyLinked = d.zeffy_email || null;
   showZeffyLinkStatus(zeffyLinked, d.zeffy_email_pending);
-
-  renderZeffyTickets(d.purchases || []);
+  renderTickets(d.purchases || []);
 }
 
-let zeffyLinked = null; // confirmed second email, if any
+function showSynced(when) {
+  const el = document.getElementById('zeffySyncInfo');
+  if (!when) { el.style.display = 'none'; return; }
+  el.style.display = 'flex';
+  el.innerHTML = `<i class="bi bi-clock"></i> Updated ${esc(otsDateTime(otsUtc(when)))}`;
+}
 
 function showZeffyLinkStatus(linked, pending) {
   const el = document.getElementById('zeffyLinkStatus');
-  if (!el) return;
   const parts = [];
-  if (linked) parts.push(`<i class="bi bi-patch-check-fill" style="color:#16a34a"></i> Linked Zeffy email: <strong>${esc(linked)}</strong>`);
-  if (pending) parts.push(`<i class="bi bi-hourglass-split" style="color:#d97706"></i> Waiting for you to confirm <strong>${esc(pending)}</strong>. Check that inbox.`);
+  if (linked) parts.push(`<i class="bi bi-patch-check-fill" style="color:#16a34a"></i> Also showing purchases from <strong>${esc(linked)}</strong>`);
+  if (pending) parts.push(`<i class="bi bi-hourglass-split" style="color:#d97706"></i> Check <strong>${esc(pending)}</strong> for a link to confirm it's yours.`);
   el.innerHTML = parts.join('<br>');
   el.style.display = parts.length ? 'block' : 'none';
 }
 
-function showZeffySyncHint() {
-  document.getElementById('zeffyEmailNote').style.display = 'block';
-  document.getElementById('zeffySyncInfo').style.display = 'flex';
-  document.getElementById('zeffySyncInfo').innerHTML = '<i class="bi bi-info-circle"></i> No Zeffy data cached. Click "Sync from Zeffy" to load your purchases.';
-}
-
-function zeffyPurchasesTable(rows) {
-  return `<table class="data-table"><thead><tr><th>Event / Form</th><th>Tickets</th><th>Qty</th><th>Amount</th><th>Date</th></tr></thead>
-    <tbody>${rows.map(t => `
-      <tr>
-        <td>${esc(t.form_title)}</td>
-        <td>${esc(t.ticket_type||'General')}</td>
-        <td>${t.quantity}</td>
-        <td>${esc(t.currency)} $${parseFloat(t.amount||0).toFixed(2)}</td>
-        <td>${t.bought_at ? t.bought_at.slice(0,10) : '-'}</td>
-      </tr>`).join('')}
-    </tbody></table>`;
-}
-
-function siteTicketsHtml() {
-  if (!siteTicketsData.length) return '';
-  return `<h4 style="margin:24px 0 10px">Registered on this site</h4>
-    <table class="data-table"><thead><tr><th>Event</th><th>Type</th><th>Qty</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
-    <tbody>${siteTicketsData.map(t => `
-      <tr>
-        <td><strong>${esc(t.title||'Event')}</strong>${t.event_date?`<br><small>${esc(t.event_date)}</small>`:''}</td>
-        <td>${esc(t.ticket_type||'Regular')}</td>
-        <td>${t.quantity||1}</td>
-        <td>$${parseFloat(t.total_price||0).toFixed(2)}</td>
-        <td><span class="status-badge status-${esc((t.status||'active').toLowerCase())}">${esc(t.status||'active')}</span></td>
-        <td>${t.purchase_date ? t.purchase_date.slice(0,10) : '-'}</td>
-      </tr>`).join('')}
-    </tbody></table>`;
-}
-
-function renderZeffyTickets(purchases) {
+function renderTickets(purchases) {
   const el = document.getElementById('allTickets');
+  const site = siteTicketsData.length ? `<h4 style="margin:24px 0 10px">Registered on this website</h4>${siteTicketsTable(siteTicketsData)}` : '';
   if (!purchases.length) {
-    el.innerHTML = (siteTicketsData.length ? '' : '<p class="empty-state">No Zeffy purchases found for your email yet. Click "Sync from Zeffy" to check again. If you bought tickets with a different email, add it below.</p>') + siteTicketsHtml();
+    el.innerHTML = (siteTicketsData.length ? '' : '<p class="empty-state">No purchases found for your email yet.</p>') + site;
     return;
   }
   el.innerHTML = `<table class="data-table">
-    <thead><tr><th>Event / Form</th><th>Ticket Type</th><th>Qty</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
+    <thead><tr><th>Event</th><th>Ticket</th><th>Qty</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
     <tbody>${purchases.map(p => `
       <tr>
         <td><strong>${esc(p.form_title)}</strong></td>
         <td>${esc(p.ticket_type || 'General')}</td>
-        <td>${p.quantity}</td>
-        <td>${p.currency} $${parseFloat(p.amount||0).toFixed(2)}</td>
-        <td><span class="status-badge status-${(p.status||'').toLowerCase()}">${p.status||'completed'}</span></td>
-        <td>${p.bought_at ? p.bought_at.slice(0,10) : '-'}</td>
+        <td>${+p.quantity || 1}</td>
+        <td>${money(p.amount, p.currency)}</td>
+        <td><span class="status-badge status-${esc((p.status || '').toLowerCase())}">${esc(p.status || 'completed')}</span></td>
+        <td>${esc(otsDate(p.bought_at))}</td>
       </tr>`).join('')}
     </tbody></table>
-    <p class="table-footer">${purchases.length} purchase${purchases.length !== 1 ? 's' : ''} from Zeffy</p>` + siteTicketsHtml();
+    <p class="table-footer">${purchases.length} purchase${purchases.length !== 1 ? 's' : ''}</p>` + site;
 }
 
-async function loadEvents() {
-  const d = await api('get_events&upcoming=1');
-  allEventsData = d.events || [];
-  const el = document.getElementById('eventsList');
-  if (!allEventsData.length) { el.innerHTML = '<p class="empty-state">No upcoming events.</p>'; return; }
-  el.innerHTML = allEventsData.map(ev => `
-    <div class="event-card-panel">
-      ${ev.image_path ? `<img src="${esc(ev.image_path)}" class="event-card-img" alt="${esc(ev.title)}"/>` : ''}
-      <div class="event-card-body">
-        <h4>${esc(ev.title)}</h4>
-        ${ev.title_tamil ? `<p class="event-tamil">${esc(ev.title_tamil)}</p>` : ''}
-        <p class="event-meta"><i class="bi bi-calendar3"></i> ${ev.event_date||'TBD'} ${ev.event_time ? '@ '+ev.event_time : ''}</p>
-        ${ev.location ? `<p class="event-meta"><i class="bi bi-geo-alt"></i> ${esc(ev.location)}</p>` : ''}
-        ${ev.member_price ? `<div class="event-prices"><span class="price-member"><i class="bi bi-award"></i> Member: $${parseFloat(ev.member_price).toFixed(2)}</span></div>` : ''}
-        ${ev.ticket_url ? `<div style="margin-top:12px"><a href="${esc(ev.ticket_url)}" target="_blank" class="btn-primary btn-sm"><i class="bi bi-ticket-perforated"></i> Get Tickets</a></div>` : ''}
-      </div>
-    </div>`).join('');
-}
-
-// ── Membership management ─────────────────────────────────────────────────
-async function loadMembership() {
-  const el = document.getElementById('membershipDetails');
-
-  if (!USER_IS_MEMBER) {
-    el.innerHTML = `
-      <div class="mem-status-row">
-        <span class="mem-status-badge" style="background:#f3f4f6;color:#6b7280;border:1.5px solid #d1d5db">
-          <i class="bi bi-person"></i> Non-Member
-        </span>
-      </div>
-      <p style="color:#6b7280;margin-top:14px">You don't have an active membership yet.</p>
-      <p style="color:#6b7280;font-size:.9rem;margin-top:6px">Members get access to discounted ticket prices and exclusive events.</p>
-      <div style="margin-top:20px;display:flex;gap:12px;flex-wrap:wrap">
-        <a href="membership.php" class="btn-primary" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;padding:10px 20px;border-radius:8px;font-weight:600">
-          <i class="bi bi-award"></i> Get Membership
-        </a>
-        <a href="membership.php#verify" class="btn-outline" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;padding:10px 20px;border-radius:8px">
-          <i class="bi bi-link-45deg"></i> Link Zeffy Account
-        </a>
-      </div>`;
-    return;
-  }
-
-  const d = await api('get_my_membership');
-  membershipData = d.membership;
-
-  if (!d.membership) {
-    el.innerHTML = `
-      <div class="mem-status-row">
-        <span class="mem-status-badge active"><i class="bi bi-award"></i> Active Member</span>
-      </div>
-      <p style="color:#6b7280;margin-top:12px">Your membership is active. Contact us for details about your plan.</p>`;
-    return;
-  }
-
-  // The membership in force (not simply the newest record), with the family on it.
-  const m = d.membership;
-  const ended = !['active', 'cancelled'].includes(m.status);
-  el.innerHTML = `
-    <div class="mem-status-row">
-      ${ended
-        ? `<span class="mem-status-badge" style="background:#fef2f2;color:#991b1b;border:1.5px solid #fecaca"><i class="bi bi-calendar-x"></i> Membership ended</span>`
-        : `<span class="mem-status-badge active"><i class="bi bi-award"></i> Active Member</span>`}
-    </div>
-    <div class="mem-detail-grid">
-      <div class="mem-detail-item">
-        <label>Plan</label>
-        <strong>${esc(m.tier_name || 'Standard')}</strong>
-      </div>
-      <div class="mem-detail-item">
-        <label>Amount Paid</label>
-        <strong>$${parseFloat(m.price_paid||0).toFixed(2)}/year</strong>
-      </div>
-      <div class="mem-detail-item">
-        <label>Started</label>
-        <strong>${esc(m.started_at || '-')}</strong>
-      </div>
-      <div class="mem-detail-item">
-        <label>${ended ? 'Ended' : 'Expires'}</label>
-        <strong>${esc(m.expires_at || '-')}</strong>
-      </div>
-    </div>
-    <div class="mem-family">
-      <h4 style="margin:22px 0 4px">Who this membership covers</h4>
-      ${familyListHtml(d.primary, m.family)}
-    </div>
-    ${(d.history || []).length ? `<div class="mem-history"><h4>Earlier memberships</h4>
-      <table class="data-table"><thead><tr><th>Plan</th><th>Started</th><th>Ended</th><th>Family members</th></tr></thead>
-      <tbody>${d.history.map(h => `<tr><td>${esc(h.tier_name || 'Membership')}</td><td>${esc(h.started_at || '-')}</td><td>${esc(h.expires_at || '-')}</td>
-        <td>${h.family.length ? h.family.map(esc).join(', ') : '-'}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    <p style="font-size:.85rem;color:#6b7280;margin-top:16px"><i class="bi bi-info-circle"></i> To renew or cancel your membership, visit <a href="https://www.zeffy.com" target="_blank" style="color:var(--gold,#d4a73a)">Zeffy</a> or contact us at <a href="mailto:admin@ottawatamilsangam.com" style="color:var(--gold,#d4a73a)">admin@ottawatamilsangam.com</a>.</p>`;
-}
-
-// You (the primary member) and the additional family members named when the membership was bought.
-function familyListHtml(primary, family) {
-  const initial = n => esc((String(n).trim()[0] || '?').toUpperCase());
-  return `<ul class="family-list">
-      <li><span class="fam-avatar">${initial(primary)}</span><strong>${esc(primary)}</strong><small>Primary member (you)</small></li>
-      ${(family || []).map(n => `<li><span class="fam-avatar">${initial(n)}</span>${esc(n)}<small>Family member</small></li>`).join('')}
-    </ul>
-    ${(family || []).length ? '' : '<p class="family-note">No additional family members are listed on this membership.</p>'}
-    <p class="family-note">Family members come from your Zeffy membership form. If a name is missing or wrong, email
-      <a href="mailto:admin@ottawatamilsangam.com" style="color:var(--gold,#d4a73a)">admin@ottawatamilsangam.com</a> and we'll correct it.</p>`;
-}
-
-async function loadFamilyCard() {
-  const card = document.getElementById('familyCard');
-  if (!card) return;
-  const d = await api('get_my_membership');
-  if (!d.success || !d.membership) { card.style.display = 'none'; return; }
-  document.getElementById('familyCardBody').innerHTML = familyListHtml(d.primary, d.membership.family);
-  card.style.display = '';
-}
-
-
-// ── Zeffy sync ────────────────────────────────────────────────────────────
 document.getElementById('syncZeffyBtn')?.addEventListener('click', async () => {
   const btn = document.getElementById('syncZeffyBtn');
   const msg = document.getElementById('zeffySyncMsg');
   btn.disabled = true;
-  btn.innerHTML = '<i class="bi bi-arrow-repeat spin"></i> Syncing…';
-
-  const d = await api('zeffy_sync_tickets', {});
+  btn.innerHTML = '<i class="bi bi-arrow-repeat spin"></i> Checking…';
+  let d;
+  try { d = await api('zeffy_sync_tickets', {}); } catch { d = { success: false }; }
   msg.style.display = 'block';
   if (d.success) {
     msg.className = 'panel-alert alert-success';
-    msg.textContent = `✓ Synced ${d.count} purchase${d.count !== 1 ? 's' : ''} from Zeffy.`;
-    renderZeffyTickets(d.purchases || []);
-    // Refresh the "Last synced" timestamp shown to the user
-    const syncEl = document.getElementById('zeffySyncInfo');
-    if (syncEl) {
-      syncEl.style.display = 'flex';
-      const when = d.synced_at ? new Date(d.synced_at.replace(' ', 'T')) : new Date();
-      syncEl.innerHTML = `<i class="bi bi-clock"></i> Last synced: ${when.toLocaleString()}`;
-    }
-    // Update overview stat
-    allTicketsData = d.purchases || [];
-    document.getElementById('stat-tickets').textContent = d.count;
+    msg.textContent = d.count ? `Up to date: ${d.count} purchase${d.count !== 1 ? 's' : ''}.` : 'Up to date. No purchases found yet.';
+    renderTickets(d.purchases || []);
+    showSynced(d.synced_at);
   } else {
     msg.className = 'panel-alert alert-error';
-    msg.textContent = d.error || 'Sync failed. Check your Zeffy email or contact support.';
+    msg.textContent = d.error || 'Couldn\'t check right now. Please try again later.';
   }
   btn.disabled = false;
-  btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Sync from Zeffy';
+  btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Check for New Purchases';
   setTimeout(() => { msg.style.display = 'none'; }, 6000);
 });
 
@@ -535,7 +360,7 @@ document.getElementById('saveZeffyEmail')?.addEventListener('click', async () =>
   const d = await api('zeffy_update_user_email', { zeffy_email: email });
   const msg = document.getElementById('zeffySyncMsg');
   msg.className = d.success ? 'panel-alert alert-success' : 'panel-alert alert-error';
-  msg.textContent = d.success ? d.message : (d.error || 'Could not send the confirmation link.');
+  msg.textContent = d.success ? d.message : (d.error || 'Couldn\'t send the confirmation link.');
   msg.style.display = 'block';
   if (d.confirm_sent) {
     document.getElementById('zeffyAltEmail').value = '';
@@ -543,55 +368,123 @@ document.getElementById('saveZeffyEmail')?.addEventListener('click', async () =>
   }
 });
 
-// ── Profile save ──────────────────────────────────────────────────────────
+// ── Upcoming events ───────────────────────────────────────────────────────
+async function loadEvents() {
+  const d = await api('get_events&upcoming=1');
+  const events = d.events || [];
+  const el = document.getElementById('eventsList');
+  if (!events.length) { el.innerHTML = '<p class="empty-state">No upcoming events right now.</p>'; return; }
+  el.innerHTML = events.map(ev => `
+    <div class="event-card-panel">
+      <img src="${esc(ev.image_path || EVENT_DEFAULT_IMAGE)}" class="event-card-img" alt="${esc(ev.title)}" onerror="this.onerror=null;this.src=EVENT_DEFAULT_IMAGE"/>
+      <div class="event-card-body">
+        <h4><a href="events.php?id=${+ev.id}">${esc(ev.title)}</a></h4>
+        ${ev.title_tamil ? `<p class="event-tamil">${esc(ev.title_tamil)}</p>` : ''}
+        <p class="event-meta"><i class="bi bi-calendar3"></i> ${esc(otsDate(ev.event_date, 'Date to be announced'))}${ev.event_time ? ' · ' + esc(ev.event_time) : ''}</p>
+        ${ev.location ? `<p class="event-meta"><i class="bi bi-geo-alt"></i> ${esc(ev.location)}</p>` : ''}
+        ${+ev.member_price ? `<div class="event-prices"><span class="price-member"><i class="bi bi-award"></i> Member: $${parseFloat(ev.member_price).toFixed(2)}</span></div>` : ''}
+        ${ev.ticket_url ? `<div style="margin-top:12px"><a href="${esc(ev.ticket_url)}" target="_blank" rel="noopener" class="btn-primary btn-sm"><i class="bi bi-ticket-perforated"></i> Get Tickets</a></div>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+// ── My Membership ─────────────────────────────────────────────────────────
+async function loadMembership() {
+  const el = document.getElementById('membershipDetails');
+  const d = await api('get_my_membership');
+  const m = d.membership, s = d.summary || {};
+
+  if (!m) {
+    el.innerHTML = `
+      <p style="color:#4b5563">You don't have a membership.</p>
+      <div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap">
+        <a href="membership.php" class="btn-primary" style="text-decoration:none"><i class="bi bi-award"></i> Become a Member</a>
+        <a href="membership.php#zeffyVerifyBox" class="btn-outline" style="text-decoration:none">Already Paid?</a>
+      </div>`;
+    return;
+  }
+
+  const ended = s.state === 'ended';
+  el.innerHTML = `
+    <div class="mem-status-row">
+      ${ended
+        ? `<span class="mem-status-badge" style="background:#fef2f2;color:#991b1b;border:1.5px solid #fecaca"><i class="bi bi-calendar-x"></i> Ended</span>`
+        : `<span class="mem-status-badge active"><i class="bi bi-award"></i> Active</span>`}
+    </div>
+    <div class="mem-detail-grid">
+      <div class="mem-detail-item"><label>Member ID</label><strong>${esc(s.member_id || '-')}</strong></div>
+      <div class="mem-detail-item"><label>Plan</label><strong>${esc(m.tier_name || 'Membership')}</strong></div>
+      <div class="mem-detail-item"><label>Paid</label><strong>$${parseFloat(m.price_paid || 0).toFixed(2)}</strong></div>
+      <div class="mem-detail-item"><label>Started</label><strong>${esc(otsDate(m.started_at))}</strong></div>
+      <div class="mem-detail-item"><label>${ended ? 'Ended' : 'Valid Until'}</label><strong>${esc(otsDate(m.expires_at))}</strong></div>
+    </div>
+    <div class="mem-family">
+      <h4 style="margin:22px 0 4px">Who's Covered</h4>
+      ${familyListHtml(d.primary, m.family)}
+    </div>
+    ${(d.history || []).length ? `<div class="mem-history"><h4>Earlier Memberships</h4>
+      <table class="data-table"><thead><tr><th>Plan</th><th>Started</th><th>Ended</th><th>Family</th></tr></thead>
+      <tbody>${d.history.map(h => `<tr><td>${esc(h.tier_name || 'Membership')}</td><td>${esc(otsDate(h.started_at))}</td><td>${esc(otsDate(h.expires_at))}</td>
+        <td>${h.family.length ? h.family.map(esc).join(', ') : '-'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <p style="font-size:.9rem;color:#4b5563;margin-top:18px"><i class="bi bi-arrow-repeat"></i>
+      To renew, <a href="${esc(RENEW_URL)}" target="_blank" rel="noopener" style="color:var(--maroon,#6b0f1a);font-weight:600">buy your membership on Zeffy</a>.
+      Questions? <a href="mailto:admin@ottawatamilsangam.com" style="color:var(--maroon,#6b0f1a)">admin@ottawatamilsangam.com</a></p>`;
+}
+
+function familyListHtml(primary, family) {
+  const initial = n => esc((String(n).trim()[0] || '?').toUpperCase());
+  return `<ul class="family-list">
+      <li><span class="fam-avatar">${initial(primary)}</span><strong>${esc(primary)}</strong><small>You</small></li>
+      ${(family || []).map(n => `<li><span class="fam-avatar">${initial(n)}</span>${esc(n)}<small>Family member</small></li>`).join('')}
+    </ul>
+    <p class="family-note">Name missing or wrong? Email <a href="mailto:admin@ottawatamilsangam.com" style="color:var(--maroon,#6b0f1a)">admin@ottawatamilsangam.com</a>.</p>`;
+}
+
+// ── Profile: phone and password ───────────────────────────────────────────
 document.getElementById('saveProfile')?.addEventListener('click', async () => {
   const btn = document.getElementById('saveProfile');
   btn.disabled = true; btn.textContent = 'Saving…';
   const d = await api('update_profile', {
-    first_name:   document.getElementById('pfFirstName').value,
-    last_name:    document.getElementById('pfLastName').value,
     phone:        document.getElementById('pfPhone').value,
     new_password: document.getElementById('pfPassword').value,
   });
   const msg = document.getElementById('profileMsg');
   msg.className = d.success ? 'panel-alert alert-success' : 'panel-alert alert-error';
-  msg.textContent = d.success ? '✓ Profile updated successfully.' : (d.error || 'Save failed.');
+  msg.textContent = d.success ? 'Saved.' : (d.error || 'Couldn\'t save. Please try again.');
   msg.style.display = 'block';
   btn.disabled = false; btn.textContent = 'Save Changes';
   if (d.success) document.getElementById('pfPassword').value = '';
 });
 
-// ── Deactivate my own account ───────────────────────────────────────────────
-document.getElementById('deactivateMyAccount')?.addEventListener('click', async () => {
-  const email = <?= json_encode($user['email']) ?>;
+// ── Delete my account: password here, then confirm from the emailed link ─
+document.getElementById('deleteMyAccount')?.addEventListener('click', async () => {
+  let sentTo = '';
   const done = await OTSConfirm.open({
-    title: 'Deactivate your account?',
+    title: 'Delete your account?',
     danger: true,
     points: [
-      'You\'ll be signed out straight away and won\'t be able to sign in again with ' + email + '.',
-      'Nothing is deleted: your member ID, membership, tickets and purchase history are kept. You just can\'t see them.',
-      'It doesn\'t cancel or refund a membership or tickets you\'ve bought.',
-      'You can\'t undo this yourself. To use your account again, email admin@ottawatamilsangam.com from ' + email + ' and an admin can turn it back on.',
+      'Your details, membership and ticket history will be deleted.',
+      'This can\'t be undone.',
+      'It doesn\'t cancel or refund anything you bought on Zeffy.',
     ],
-    tick: 'I understand that only an admin can turn my account back on.',
-    password: 'Enter your password to confirm',
-    confirmLabel: 'Deactivate my account',
+    password: 'Enter your password',
+    confirmLabel: 'Email Me the Link',
     onConfirm: async ({ password }) => {
-      const d = await api('deactivate_my_account', { password });
-      return d.success ? null : (d.error || 'That didn\'t work. Please try again.');
+      const d = await api('request_account_deletion', { password });
+      if (d.success) { sentTo = d.email; return null; }
+      return d.error || 'That didn\'t work. Please try again.';
     },
   });
   if (!done) return;
   await OTSConfirm.open({
-    title: 'Your account is deactivated',
-    intro: 'You\'ve been signed out. If you change your mind, email admin@ottawatamilsangam.com from ' + email + '.',
+    title: 'Check your email',
+    intro: `We sent a link to ${sentTo}. Open it within 24 hours to finish deleting your account.`,
     okOnly: true,
-    confirmLabel: 'Go to the home page',
+    confirmLabel: 'OK',
   });
-  window.location.href = 'index.php';
 });
 
-// ── Logout ────────────────────────────────────────────────────────────────
+// ── Log out ───────────────────────────────────────────────────────────────
 document.getElementById('logoutBtn')?.addEventListener('click', async e => {
   e.preventDefault();
   const d = await (await fetch('api.php?action=logout', {method:'POST'})).json();
@@ -599,10 +492,9 @@ document.getElementById('logoutBtn')?.addEventListener('click', async e => {
 });
 
 function esc(s) {
-  const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML;
+  const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML;
 }
 
-// Init
 loadOverview();
 
 // ── Collapsible sidebar ──────────────────────────────────────────────────
@@ -611,10 +503,10 @@ loadOverview();
   var layout = document.querySelector('.panel-layout');
   var btn = document.getElementById('sidebarToggle');
   if (!layout || !btn) return;
-  if (localStorage.getItem(KEY) === '1') layout.classList.add('collapsed');
+  try { if (localStorage.getItem(KEY) === '1') layout.classList.add('collapsed'); } catch (e) {}
   btn.addEventListener('click', function () {
     layout.classList.toggle('collapsed');
-    localStorage.setItem(KEY, layout.classList.contains('collapsed') ? '1' : '0');
+    try { localStorage.setItem(KEY, layout.classList.contains('collapsed') ? '1' : '0'); } catch (e) {}
   });
 })();
 </script>

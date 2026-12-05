@@ -111,7 +111,7 @@
     }
 
     d.posts.forEach(post => {
-      const date = new Date(post.created_at).toLocaleDateString('en-CA', { year:'numeric', month:'long', day:'numeric' });
+      const date = otsDate(otsUtc(post.created_at));
       const typeLabel = (post.post_type || 'announcement').charAt(0).toUpperCase() + (post.post_type || 'announcement').slice(1);
 
       const card = document.createElement('article');

@@ -119,6 +119,22 @@ function isMembershipCoordinator(?array $user = null): bool {
     return $u && userHasRole($u, ['membership_coordinator', 'admin']);
 }
 
+/** A usable email address: a valid format with a real-looking domain ("name@example.com", not "name@example"). */
+function validEmail(string $email): bool {
+    return (bool)filter_var($email, FILTER_VALIDATE_EMAIL) && (bool)preg_match('/@[^@\s]+\.[A-Za-z]{2,}$/', $email);
+}
+
+/** How long the emailed "delete my account" link works, in seconds. */
+const ACCOUNT_DELETE_EXPIRES = 86400;
+
+/** Longest message the contact form takes, in characters. */
+const CONTACT_MESSAGE_MAX = 5000;
+
+/** Who writes the website's posts: they can add, edit and delete any post. */
+const POST_MANAGE_ROLES = ['admin', 'coordinator', 'social_media'];
+/** The two kinds of post. */
+const POST_TYPES = ['announcement' => 'Announcement', 'news' => 'News'];
+
 /** Who works on events in the panels: edit them, add their pictures and photo galleries, manage agendas. */
 const EVENT_MANAGE_ROLES = ['admin', 'coordinator', 'cultural_coordinator', 'sports_coordinator', 'social_media'];
 /** Of those, who can also add events and change every detail (date, times, place, prices, ticket link,
@@ -350,7 +366,7 @@ function authLogin(string $email, string $password): array {
             'role'  => $user['role'],
             'email' => $user['email'],
         ],
-        'redirect' => 'dashboard.php',
+        'redirect' => '',   // stay on the page they signed in from (the home page from the menu)
     ];
 }
 
@@ -361,7 +377,7 @@ function authRegister(array $data): array {
     }
 
     $email = strtolower(trim($data['email']));
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if (!validEmail($email)) {
         return ['success' => false, 'error' => 'Invalid email address.'];
     }
     if (strlen($data['password']) < 8) {
@@ -380,7 +396,7 @@ function authRegister(array $data): array {
     if ($existing) return ['success' => false, 'error' => 'That email is already registered.'];
 
     $hash    = password_hash($data['password'], PASSWORD_DEFAULT);
-    $memNum  = null;   // the database assigns the next member ID (OTS-0001, ...)
+    $memNum  = null;   // the database assigns the member ID (see _memberIds in db.php)
 
     // Generate verification token
     $verifyToken   = bin2hex(random_bytes(32));
@@ -423,7 +439,7 @@ function authRegister(array $data): array {
     session_regenerate_id(true);
     $_SESSION['user_id'] = $userId;
 
-    return ['success' => true, 'redirect' => 'dashboard.php'];
+    return ['success' => true, 'redirect' => ''];
 }
 
 function authLogout(): void {
@@ -542,3 +558,124 @@ function authResendVerification(int $userId): array {
 
     return ['success' => true, 'message' => 'Verification email sent! Check your inbox.'];
 }
+
+/**
+ * Delete an account: the person and their records go, but the row stays with its member ID (shown as
+ * "Deleted account"), so the number is never given to anyone else. Used by admins and by members
+ * deleting their own account.
+ */
+function accountErase(PDO $db, int $uid, int $byId): void {
+    require_once __DIR__ . '/zeffy.php';
+    $db->beginTransaction();
+    try {
+        // Zeffy sales are Zeffy's records (the hourly pull would bring them back anyway): they
+        // stay in Zeffy Sales under the buyer's email, and attach again if that email signs up.
+        zeffyReleasePurchases($db, $uid);
+        foreach (['zeffy_purchases', 'memberships', 'tickets', 'event_form_submissions'] as $t) {
+            $db->prepare("DELETE FROM $t WHERE user_id=?")->execute([$uid]);   // form answers go with their submission
+        }
+        // Announcements, events and pages they wrote as an organiser stay (without their name).
+        // auto_accounts keeps its row so an account is never created for this email again.
+        $db->prepare(
+            // The email column must stay unique and filled: "deleted#89" isn't an email address, so
+            // no sign-up or invite (which all check the format) can ever claim it first.
+            "UPDATE users SET email='deleted#'||id, password='', first_name='', last_name='',
+                    role='non_member', extra_roles='[]', committee_title='', phone=NULL,
+                    membership_expiry=NULL, membership_status='none', email_verified=0,
+                    verification_token=NULL, verification_expires=NULL, reset_token=NULL, reset_expires=NULL,
+                    delete_token=NULL, delete_expires=NULL, seen_news_at=NULL, seen_events_at=NULL,
+                    login_attempts=0, locked_until=NULL, must_change_password=0, invite_pending=0, invited_at=NULL,
+                    zeffy_email=NULL, zeffy_synced_at=NULL, zeffy_verified=0,
+                    zeffy_email_pending=NULL, zeffy_email_token=NULL, zeffy_email_expires=NULL,
+                    account_status='deleted', status_changed_at=CURRENT_TIMESTAMP, status_changed_by=?
+             WHERE id=?"
+        )->execute([$byId, $uid]);
+        $db->commit();
+    } catch (Throwable $e) {
+        $db->rollBack();
+        throw $e;
+    }
+}
+
+/** The active account an emailed "delete my account" code belongs to, if the code is still good. */
+function accountForDeleteCode(PDO $db, string $code): ?array {
+    if (!preg_match('/^[a-f0-9]{64}$/', $code)) return null;
+    $st = $db->prepare("SELECT id, email, first_name, last_name, membership_number FROM users
+                        WHERE delete_token=? AND delete_expires>? AND account_status='active'");
+    $st->execute([hash('sha256', $code), date('Y-m-d H:i:s')]);
+    return $st->fetch() ?: null;
+}
+
+/** A membership ending within this many days gets a reminder to renew. */
+const MEMBERSHIP_WARN_DAYS = 10;
+
+/** Where people buy or renew a membership (Zeffy). Admins can change it with the pricing. */
+function membershipRegisterUrl(): string {
+    $url = trim(strip_tags(getSiteContent('membership_register_url', '')));
+    return preg_match('#^https?://#i', $url) ? $url
+         : 'https://www.zeffy.com/en-CA/ticketing/ottawa-tamil-sangams-annual-membership';
+}
+
+/**
+ * The person's membership at a glance (home page welcome, dashboard):
+ * state 'active' | 'ending' (within MEMBERSHIP_WARN_DAYS) | 'ended' | 'none', plus plan, dates and member ID.
+ * Organisers without a membership of their own count as 'none' here: this is about what they've paid for.
+ */
+function membershipSummary(PDO $db, array $user): array {
+    $st = $db->prepare("SELECT tier_name, started_at, expires_at, status FROM memberships WHERE user_id=?
+                        ORDER BY (status IN ('active','cancelled')) DESC, expires_at DESC, id DESC LIMIT 1");
+    $st->execute([$user['id']]);
+    $m = $st->fetch() ?: null;
+    $expires = $m['expires_at'] ?? ($user['membership_expiry'] ?? null);
+    $paying  = ($user['membership_status'] ?? '') === 'active' || userHasRole($user, ['member'])
+               || ($m && in_array($m['status'], ['active', 'cancelled'], true));
+    $today   = (new DateTime('now', new DateTimeZone('America/Toronto')))->format('Y-m-d');
+    $days    = $expires ? (int)round((strtotime($expires) - strtotime($today)) / 86400) : null;
+    if ($expires && $days < 0 && ($paying || $m)) $state = 'ended';
+    elseif ($paying)                               $state = ($days !== null && $days <= MEMBERSHIP_WARN_DAYS) ? 'ending' : 'active';
+    elseif ($m)                                    $state = 'ended';
+    else                                           $state = 'none';
+    return [
+        'state'      => $state,
+        'plan'       => $m['tier_name'] ?? '',
+        'started'    => $m['started_at'] ?? null,
+        'expires'    => $expires,
+        'days_left'  => $days,
+        'member_id'  => $user['membership_number'] ?? '',
+        'renew_url'  => membershipRegisterUrl(),
+    ];
+}
+
+/**
+ * One date style everywhere on the site: 2026-Dec-04 (the browser side is dates.js).
+ * Plain dates (event dates, membership dates) are shown as they are. Timestamps the database records
+ * itself (created_at and the like) are UTC, so pass $utc = true to show the Ottawa date.
+ * The parts are joined with a non-breaking hyphen (looks the same), so a date never splits across two lines.
+ */
+const DATE_HYPHEN = "\u{2011}";
+function fmtDate(?string $v, bool $utc = false, string $fallback = ''): string {
+    $v = trim((string)$v);
+    if ($v === '') return $fallback;
+    try {
+        if ($utc) $d = (new DateTime($v, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('America/Toronto'));
+        elseif (preg_match('/^\d{4}-\d{2}-\d{2}/', $v, $m)) $d = new DateTime($m[0]);
+        else return $v;
+        return str_replace('-', DATE_HYPHEN, $d->format('Y-M-d'));
+    } catch (Exception) {
+        return $v;
+    }
+}
+
+/** A UTC timestamp as Ottawa date and time: 2026-Dec-04 6:30 PM. */
+function fmtDateTime(?string $v, string $fallback = ''): string {
+    $v = trim((string)$v);
+    if ($v === '') return $fallback;
+    try {
+        return str_replace('-', DATE_HYPHEN, (new DateTime($v, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('America/Toronto'))->format('Y-M-d g:i A'));
+    } catch (Exception) {
+        return $v;
+    }
+}
+
+/** Picture shown for an event that doesn't have its own yet. */
+const EVENT_DEFAULT_IMAGE = 'assets/event-default.svg';

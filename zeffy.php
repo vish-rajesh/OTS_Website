@@ -8,6 +8,8 @@
  *
  * SETUP: Get your API key from Zeffy Dashboard → Settings → Organization → Integrations
  */
+require_once __DIR__ . '/auth.php';   // validEmail(), shared with the rest of the site
+
 
 class ZeffyAPI {
 
@@ -696,6 +698,8 @@ function zeffyPurchaseDisplay(array $row): array {
         'details'     => $details,
         'quantity'    => $qty,
         'family'      => zeffyFamilyFromRaw($raw),
+        // The member ID the buyer typed on the Zeffy form, if it asked for one.
+        'entered_member_id' => $pick(['membershipnumber', 'enteryourmembershipnumber', 'enteryourmembershipasgiveninyouremail']),
     ];
 }
 
@@ -751,11 +755,11 @@ function zeffyEmailConflict(PDO $db, string $email, int $userId): ?string {
  */
 function zeffyRequestEmailLink(PDO $db, array $user, string $email): array {
     $email = strtolower(trim($email));
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if (!validEmail($email)) {
         return ['success' => false, 'error' => 'Please enter a valid email address.'];
     }
     if ($email === strtolower($user['email'])) {
-        return ['success' => false, 'error' => "That's already your account email, so its purchases are linked automatically."];
+        return ['success' => false, 'error' => "That's already your account email."];
     }
 
     $s = $db->prepare("SELECT zeffy_email, zeffy_email_expires FROM users WHERE id=?");
@@ -770,7 +774,7 @@ function zeffyRequestEmailLink(PDO $db, array $user, string $email): array {
     // At most one confirmation email a minute, so this can't be used to spam people
     $sentAt = !empty($row['zeffy_email_expires']) ? strtotime($row['zeffy_email_expires']) - ZEFFY_LINK_EXPIRES : 0;
     if ($sentAt > time() - 60) {
-        return ['success' => false, 'error' => 'We just sent a confirmation link. Please wait a minute before requesting another.'];
+        return ['success' => false, 'error' => 'We just sent a link. Please wait a minute before asking for another.'];
     }
 
     $token = bin2hex(random_bytes(32));
@@ -784,7 +788,7 @@ function zeffyRequestEmailLink(PDO $db, array $user, string $email): array {
         'success'      => true,
         'confirm_sent' => true,
         'pending'      => $email,
-        'message'      => "We sent a confirmation link to {$email}. Open it from that inbox to link your Zeffy purchases. The link expires in 24 hours.",
+        'message'      => "We sent a link to {$email}. Open it within 24 hours to add those purchases.",
     ];
 }
 
@@ -868,7 +872,7 @@ function zeffyAdminSetEmail(PDO $db, int $userId, string $email): array {
         $db->prepare("UPDATE users SET zeffy_email=NULL, $clearPending WHERE id=?")->execute([$userId]);
         return ['success' => true, 'applied' => 0, 'message' => 'Zeffy email removed. Purchases already on the account stay there.'];
     }
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['success' => false, 'error' => 'Enter a valid Zeffy email address.'];
+    if (!validEmail($email)) return ['success' => false, 'error' => 'Enter a valid Zeffy email address.'];
     if ($email === strtolower($user['email'])) return ['success' => false, 'error' => "That's already their login email, so its purchases link automatically."];
     if ($conflict = zeffyEmailConflict($db, $email, $userId)) return ['success' => false, 'error' => $conflict];
 

@@ -30,18 +30,58 @@ include_once "header.php";
 
 <main>
   <!-- ── Hero Slideshow ───────────────────────────────────────────────── -->
-  <section class="hero">
-    <div id="heroSlide" class="slide active">
-      <div class="overlay">
-        <div class="container">
-          <h1>Welcome to Ottawa Tamil Sangam</h1>
-          <p class="hero-subtitle">Celebrating Tamil culture and heritage in Ottawa</p>
-        </div>
+  <section class="hero" id="hero" aria-label="Photos from our events">
+    <div class="slide active" data-slide></div>
+    <div class="slide" data-slide></div>
+    <div class="hero-text">
+      <div class="container">
+        <h1>Welcome to Ottawa Tamil Sangam</h1>
+        <p class="hero-subtitle">Celebrating Tamil culture and heritage in Ottawa</p>
       </div>
     </div>
+    <button type="button" class="hero-arrow hero-arrow-prev" id="heroPrev" aria-label="Previous photo" hidden><i class="bi bi-chevron-left"></i></button>
+    <button type="button" class="hero-arrow hero-arrow-next" id="heroNext" aria-label="Next photo" hidden><i class="bi bi-chevron-right"></i></button>
   </section>
 
   <div class="container">
+
+    <?php if ($currentUser):
+      $ms = membershipSummary($db, $currentUser);
+      $panel = isAdmin($currentUser) ? 'admin_panel.php' : (isStaff($currentUser) ? 'coordinator_panel.php' : 'member_panel.php');
+      $panelLabel = isAdmin($currentUser) ? 'Admin Panel' : (isStaff($currentUser) ? 'Organiser Panel' : 'My Dashboard'); ?>
+    <!-- ── Signed in: who you are and your membership ─────────────────── -->
+    <section class="welcome-strip<?= in_array($ms['state'], ['ending', 'ended'], true) ? ' welcome-strip-warn' : '' ?>">
+      <div class="ws-main">
+        <p class="ws-hello">Welcome, <?= e($currentUser['first_name']) ?></p>
+        <p class="ws-meta">
+          <?php if (in_array($ms['state'], ['active', 'ending'], true)): ?>
+            <?= e($ms['plan'] ?: 'Member') ?><?php if ($ms['expires']): ?> · Valid until <?= e(fmtDate($ms['expires'])) ?><?php endif; ?>
+          <?php elseif ($ms['state'] === 'ended'): ?>
+            <?= e($ms['plan'] ?: 'Membership') ?> · Ended <?= e(fmtDate($ms['expires'])) ?>
+          <?php elseif (!isStaff($currentUser)): ?>
+            Not a member yet
+          <?php else: ?>
+            <?= e(roleLabels($currentUser)) ?>
+          <?php endif; ?>
+          <?php if ($ms['member_id']): ?> · ID <?= e($ms['member_id']) ?><?php endif; ?>
+        </p>
+        <?php if ($ms['state'] === 'ending'): ?>
+        <p class="ws-warn"><i class="bi bi-exclamation-circle"></i>
+          Your membership ends <?= $ms['days_left'] === 0 ? 'today' : ($ms['days_left'] === 1 ? 'tomorrow' : 'in ' . (int)$ms['days_left'] . ' days') ?>.
+          <a href="<?= e($ms['renew_url']) ?>" target="_blank" rel="noopener">Renew now</a></p>
+        <?php elseif ($ms['state'] === 'ended'): ?>
+        <p class="ws-warn"><i class="bi bi-exclamation-circle"></i> Your membership has ended.
+          <a href="<?= e($ms['renew_url']) ?>" target="_blank" rel="noopener">Renew now</a></p>
+        <?php endif; ?>
+      </div>
+      <div class="ws-actions">
+        <?php if ($ms['state'] === 'none' && !isStaff($currentUser)): ?>
+        <a href="membership.php" class="ws-btn ws-btn-gold">Become a Member</a>
+        <?php endif; ?>
+        <a href="<?= $panel ?>" class="ws-btn"><?= $panelLabel ?> <i class="bi bi-arrow-right"></i></a>
+      </div>
+    </section>
+    <?php endif; ?>
 
     <!-- ── Welcome Section (dynamic content) ──────────────────────────── -->
     <section class="about fade-in" id="homeWelcomeSection">
@@ -81,7 +121,7 @@ include_once "header.php";
             <div class="post-content"><?= $post['content'] ?></div>
             <p class="post-meta">
               <i class="bi bi-clock"></i>
-              <?= date('M j, Y', strtotime($post['created_at'])) ?>
+              <?= e(fmtDate($post['created_at'], true)) ?>
             </p>
           </div>
         </article>
@@ -113,11 +153,11 @@ include_once "header.php";
         <?php foreach ($featuredEvents as $ev): ?>
         <?php
               $slug = 'events.php?id=' . $ev['id'];
-              $img  = $ev['image_path'] ?: 'assets/praveen_kumar.webp';
+              $img  = $ev['image_path'] ?: EVENT_DEFAULT_IMAGE;
             ?>
         <a href="<?= e($slug) ?>" class="event-card">
           <div>
-            <img src="<?= e($img) ?>" alt="<?= e($ev['title']) ?>" onerror="this.src='assets/praveen_kumar.webp'" />
+            <img src="<?= e($img) ?>" alt="<?= e($ev['title']) ?>" onerror="this.onerror=null;this.src='<?= EVENT_DEFAULT_IMAGE ?>'" />
             <div class="content">
               <h3><?= e($ev['title']) ?></h3>
               <?php if ($ev['title_tamil']): ?>
@@ -128,10 +168,10 @@ include_once "header.php";
                   <?= $ev['is_upcoming'] ? 'UPCOMING' : 'PAST' ?>
                 </span>
                 <?php if ($ev['event_date']): ?>
-                · <?= date('M j, Y', strtotime($ev['event_date'])) ?>
+                · <?= e(fmtDate($ev['event_date'])) ?>
                 <?php endif; ?>
               </p>
-              <p>Click to view</p>
+              <p>View event</p>
             </div>
           </div>
         </a>
@@ -155,61 +195,54 @@ include_once "header.php";
 <!-- Scripts -->
 <script src="<?= asset('main.js') ?>"></script>
 <script>
-// ── Image Slideshow ─────────────────────────────────────────────────────
-let currentIndex = 0;
-let shuffledImages = [];
-let slideInterval;
-const heroSlide = document.getElementById('heroSlide');
+// ── Photo slideshow ─────────────────────────────────────────────────────
+// Moves only when the arrows are pressed (or the photo is swiped); each change fades across.
+(function () {
+  const hero = document.getElementById('hero');
+  const layers = [...hero.querySelectorAll('[data-slide]')];
+  const prev = document.getElementById('heroPrev'), next = document.getElementById('heroNext');
+  let photos = [], index = 0, front = 0, busy = false;
 
-function shuffleArray(arr) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
+  const url = p => /^(https?:)?\/\//.test(p) || p.startsWith('uploads/') || p.startsWith('assets/') ? p : 'assets/' + p;
+  function paint(layer, p) {
+    layer.style.backgroundImage = `url("${url(p).replace(/"/g, '%22')}")`;
   }
-  return a;
-}
-
-function showImage(i) {
-  if (heroSlide && shuffledImages.length)
-    heroSlide.style.cssText =
-    `background-image:url('assets/${shuffledImages[i]}');background-size:cover;background-position:center 30%;background-repeat:no-repeat`;
-}
-
-function nextImg() {
-  currentIndex = (currentIndex + 1) % shuffledImages.length;
-  showImage(currentIndex);
-}
-
-function prevImg() {
-  currentIndex = (currentIndex - 1 + shuffledImages.length) % shuffledImages.length;
-  showImage(currentIndex);
-}
-
-async function initSlideshow() {
-  try {
-    const r = await fetch('api.php?action=get_slideshow_photos');
-    const d = await r.json();
-    const active = (d.photos || []).filter(p => p.is_active == 1).map(p => p.photo_path);
-    shuffledImages = shuffleArray(active.length ? active : ['hero1.jpg', 'hero2.jpg']);
-  } catch {
-    shuffledImages = ['hero1.jpg', 'hero2.jpg'];
+  function show(i) {
+    if (busy || photos.length < 2) return;
+    busy = true;
+    index = (i + photos.length) % photos.length;
+    const img = new Image();
+    const swap = () => {
+      const back = layers[1 - front];
+      paint(back, photos[index]);
+      back.classList.add('active');
+      layers[front].classList.remove('active');
+      front = 1 - front;
+      setTimeout(() => { busy = false; }, 250);
+    };
+    img.onload = swap; img.onerror = swap;
+    img.src = url(photos[index]);
   }
-  if (!shuffledImages.length) return;
-  showImage(currentIndex);
-  slideInterval = setInterval(nextImg, 4000);
-  document.getElementById('next')?.addEventListener('click', () => {
-    nextImg();
-    clearInterval(slideInterval);
-    slideInterval = setInterval(nextImg, 4000);
+  prev.addEventListener('click', () => show(index - 1));
+  next.addEventListener('click', () => show(index + 1));
+  let x0 = null;
+  hero.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  hero.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 45) show(index + (dx < 0 ? 1 : -1));
   });
-  document.getElementById('prev')?.addEventListener('click', () => {
-    prevImg();
-    clearInterval(slideInterval);
-    slideInterval = setInterval(nextImg, 4000);
-  });
-}
-initSlideshow();
+
+  fetch('api.php?action=get_slideshow_photos').then(r => r.json()).catch(() => ({}))
+    .then(d => {
+      const active = (d.photos || []).filter(p => p.is_active == 1).map(p => p.photo_path);
+      photos = active.length ? active : ['hero1.jpg', 'hero2.jpg'];
+      for (let i = photos.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [photos[i], photos[j]] = [photos[j], photos[i]]; }
+      paint(layers[0], photos[0]);
+      prev.hidden = next.hidden = photos.length < 2;
+      if (photos[1]) new Image().src = url(photos[1]);        // the next one is ready when asked for
+    });
+})();
 
 // ── Fade-in on scroll ───────────────────────────────────────────────────
 const obs = new IntersectionObserver(entries => {

@@ -14,6 +14,7 @@ $user = requireRole('admin');
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="stylesheet" href="<?= asset('styles.css') ?>" />
   <link rel="stylesheet" href="<?= asset('admin_styles.css') ?>" />
+  <script src="<?= asset('dates.js') ?>"></script>
   <script src="<?= asset('agenda_admin.js') ?>"></script>
   <script src="<?= asset('panel_mobile.js') ?>"></script>
   <script src="<?= asset('panel_sort.js') ?>"></script>
@@ -23,7 +24,7 @@ $user = requireRole('admin');
   <script src="<?= asset('sponsors_admin.js') ?>"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Baloo+Thambi+2:wght@400;500;600;700&family=Cinzel:wght@600;700&display=swap"
     rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet" />
 </head>
@@ -36,15 +37,13 @@ $user = requireRole('admin');
     <aside class="panel-sidebar admin-sidebar">
       <div class="sidebar-brand">
         <a href="index.php" class="sidebar-home" title="Go to the website">
-          <img src="assets/ots_logo.png" alt="Ottawa Tamil Sangam website" onerror="this.style.display='none'" class="sidebar-logo"/>
+          <img src="assets/ots_logo_256.webp" alt="Ottawa Tamil Sangam website" onerror="this.style.display='none'" class="sidebar-logo"/>
           <span>OTS</span>
         </a>
         <button class="sidebar-collapse-btn" id="sidebarToggle" type="button" aria-label="Toggle sidebar"
-          title="Collapse / expand sidebar"><i class="bi bi-chevron-double-left"></i></button>
+          title="Collapse or expand the menu"><i class="bi bi-chevron-double-left"></i></button>
       </div>
-      <div class="sidebar-role-badge admin-badge">
-        <i class="bi bi-shield-check"></i> Admin
-      </div>
+      <div class="sidebar-role-badge admin-badge">Admin</div>
       <nav class="sidebar-nav">
         <a href="#" class="sidebar-link active" data-tab="overview"><i class="bi bi-grid-1x2"></i> Overview</a>
 
@@ -76,7 +75,7 @@ $user = requireRole('admin');
       <header class="panel-topbar">
         <div>
           <h1 class="panel-title">Admin Panel</h1>
-          <p class="panel-subtitle">Full control over Ottawa Tamil Sangam</p>
+          <p class="panel-subtitle">Run the Ottawa Tamil Sangam website</p>
         </div>
         <div class="topbar-user">
           <span class="user-avatar-lg admin-avatar"><?= e(strtoupper(substr($user['first_name'],0,1))) ?></span>
@@ -207,7 +206,7 @@ $user = requireRole('admin');
             <h3>Committee Members</h3>
             <button class="btn-primary" id="newMemberBtn"><i class="bi bi-plus-lg"></i> Add Member</button>
           </div>
-          <p class="section-hint">Drag rows to reorder. Changes appear immediately on the committee page.</p>
+          <p class="section-hint">Drag rows to change the order.</p>
           <div id="committeeMembersList">
             <p class="loading-text">Loading…</p>
           </div>
@@ -226,14 +225,13 @@ $user = requireRole('admin');
             <h3>Membership Pricing</h3>
             <button class="btn-primary" id="newTierBtn"><i class="bi bi-plus-lg"></i> Add Tier</button>
           </div>
-          <p class="section-hint">Prices appear on the Membership page. Changes are live immediately.</p>
           <div id="pricingTiersList">
             <p class="loading-text">Loading…</p>
           </div>
         </div>
         <div class="panel-card" style="margin-top:20px">
           <h3>Registration Link</h3>
-          <p class="section-hint">The URL visitors click to purchase membership.</p>
+          <p class="section-hint">Where the Register and Renew buttons go.</p>
           <div class="form-group" style="margin-top:12px">
             <label>Zeffy / Registration URL</label>
             <input type="url" id="registerUrlInput" placeholder="https://…" style="font-size:.85rem" />
@@ -246,8 +244,7 @@ $user = requireRole('admin');
             <h3>Benefit Panels</h3>
             <button class="btn-primary" id="newBenefitBtn"><i class="bi bi-plus-lg"></i> Add Panel</button>
           </div>
-          <p class="section-hint">These cards appear in the Benefits section of the Membership page. Edit titles, icons,
-            and content, or add and remove panels.</p>
+          <p class="section-hint">The cards under Benefits on the Membership page.</p>
           <div id="benefitPanelsList">
             <p class="loading-text">Loading…</p>
           </div>
@@ -269,8 +266,7 @@ $user = requireRole('admin');
               <input type="file" id="slideshowUploadInput" accept="image/*" multiple style="display:none" />
             </label>
           </div>
-          <p class="section-hint">Active photos appear in the home page slideshow. Toggle to show/hide without deleting.
-            Upload new photos or remove ones you no longer want.</p>
+          <p class="section-hint">Hide a photo to take it off the home page without deleting it.</p>
           <div id="slideshowGrid" class="slideshow-manage-grid">
             <p class="loading-text">Loading…</p>
           </div>
@@ -290,7 +286,7 @@ $user = requireRole('admin');
             <h3>Stats Row</h3>
             <button class="btn-primary" id="newStatBtn"><i class="bi bi-plus-lg"></i> Add Stat</button>
           </div>
-          <p class="section-hint">The three headline numbers shown below the Mission section on the Vision page.</p>
+          <p class="section-hint">The three numbers on the Vision page.</p>
           <div id="visionStatsList">
             <p class="loading-text">Loading…</p>
           </div>
@@ -300,7 +296,7 @@ $user = requireRole('admin');
             <h3>Core Values</h3>
             <button class="btn-primary" id="newValueBtn"><i class="bi bi-plus-lg"></i> Add Value</button>
           </div>
-          <p class="section-hint">The value cards shown in the "Our Core Values" section on the Vision page.</p>
+          <p class="section-hint">The cards under "Our Core Values" on the Vision page.</p>
           <div id="visionValuesList">
             <p class="loading-text">Loading…</p>
           </div>
@@ -331,8 +327,7 @@ $user = requireRole('admin');
                 Refresh</button>
             </div>
           </div>
-          <p class="section-hint">Messages from the "Send Us a Message" form. Saved here so nothing is lost even if the
-            email notification doesn't go through.</p>
+          <p class="section-hint">Messages sent from the Contact page.</p>
           <div id="contactMessagesList">
             <p class="loading-text">Loading…</p>
           </div>
@@ -340,8 +335,7 @@ $user = requireRole('admin');
 
         <div class="panel-card" style="margin-bottom:20px">
           <h3><i class="bi bi-envelope-at" style="color:var(--maroon)"></i> Contact Form Recipient</h3>
-          <p class="section-hint">Messages submitted via the "Send Us a Message" form on the Contact page will be
-            delivered to this address.</p>
+          <p class="section-hint">Contact page messages are emailed here.</p>
           <div class="form-group" style="margin-top:12px">
             <label>Recipient Email Address</label>
             <input type="email" id="contactRecipientEmail" placeholder="admin@ottawatamilsangam.com"
@@ -396,9 +390,7 @@ $user = requireRole('admin');
         <!-- Invite Someone -->
         <div class="panel-card" style="margin-top:20px">
           <h3><i class="bi bi-envelope-plus" style="color:var(--maroon)"></i> Invite Someone</h3>
-          <p class="section-hint">Give a coordinator, social media volunteer or another admin access to the dashboard.
-            They get an email with a link to set their own password (valid for 7 days). Pending invites show in the
-            table above, where you can resend them or cancel them with the delete button.</p>
+          <p class="section-hint">They get an email to set their password (the link works for 7 days).</p>
           <div id="inviteMsg" class="panel-alert" style="display:none"></div>
           <div class="form-row">
             <div class="form-group"><label>First Name <span class="required">*</span></label><input type="text"
@@ -429,7 +421,6 @@ $user = requireRole('admin');
         <!-- Role Assignment Search -->
         <div class="panel-card" style="margin-top:20px">
           <h3><i class="bi bi-person-gear" style="color:var(--maroon)"></i> Assign Role</h3>
-          <p class="section-hint">Search by email to find a user and assign them a role instantly.</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:12px">
             <div class="form-group" style="flex:1;min-width:220px;margin:0">
               <label>Search Email</label>
@@ -464,9 +455,7 @@ $user = requireRole('admin');
               </select>
             </div>
           </div>
-          <p class="section-hint">Hover over a name to see the primary member, how long the membership is valid and the
-            family members; click it for full details and to correct family names. Activate memberships for people who paid
-            outside Zeffy.</p>
+          <p class="section-hint">Click a name for membership and family details. Use Activate for people who paid outside Zeffy.</p>
           <div id="membershipsTable">
             <p class="loading-text">Loading…</p>
           </div>
@@ -484,7 +473,6 @@ $user = requireRole('admin');
               </select>
             </div>
           </div>
-          <p class="section-hint">All membership activations logged below.</p>
           <div id="membershipHistoryTable">
             <p class="loading-text">Loading…</p>
           </div>
@@ -531,8 +519,7 @@ $user = requireRole('admin');
                 <button class="btn-outline btn-sm" id="copyWebhookBtn" type="button"><i class="bi bi-clipboard"></i>
                   Copy</button>
               </div>
-              <small style="color:#9ca3af">Treat this like a password. Regenerate it if it ever gets shared by
-                mistake.</small>
+              <small style="color:#9ca3af">Keep this private.</small>
             </div>
           </details>
 
@@ -550,19 +537,18 @@ $user = requireRole('admin');
             <button class="btn-primary btn-sm" id="csvUploadBtn" type="button"><i class="bi bi-cloud-arrow-up"></i>
               Upload &amp; Sync</button>
           </div>
-          <small style="color:#9ca3af;display:block;margin-top:6px">CSV format. We read the buyer's email, amount,
-            date, and the product/event name from each row, then match by email.</small>
+          <small style="color:#9ca3af;display:block;margin-top:6px">A CSV export from Zeffy.</small>
           <div id="csvImportMsg" class="panel-alert" style="display:none;margin-top:12px"></div>
 
           <hr style="margin:18px 0;border-color:#eef0f3" />
 
           <!-- Shared setting -->
           <div class="form-group">
-            <label>Membership product name <small>(how we tell a membership apart from an event ticket)</small></label>
+            <label>Membership product name</label>
             <input type="text" id="zeffyFormSlug" placeholder="annual membership" style="font-size:.9rem" />
             <small style="color:#6b7280">
-              Any purchase whose product name contains this text (or the word "membership") counts as a membership.
-              Current: <strong id="zeffySlugPreview">annual membership</strong>
+              Purchases with this (or "membership") in the name count as memberships.
+              Now: <strong id="zeffySlugPreview">annual membership</strong>
             </small>
           </div>
 
@@ -608,11 +594,8 @@ $user = requireRole('admin');
               <span id="aaStateBadge" class="aa-badge off">Off</span></h3>
             <button class="btn-outline btn-sm" id="aaRefreshBtn"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
           </div>
-          <p class="section-hint">Everyone who buys a membership or a ticket on Zeffy gets a website account by email:
-            their username, a temporary password and a link to choose their own. Members get the member role and
-            their plan until 1 year after they bought it, and all their tickets show up on the account. People
-            who already have an account are never sent one. If someone hasn't set up their account after a week,
-            they get one reminder. This checks for new buyers every hour.</p>
+          <p class="section-hint">When on, each new Zeffy buyer without an account is emailed one, with a temporary password.
+            One reminder follows a week later. Checked every hour.</p>
 
           <div id="aaSiteProblem" class="panel-alert alert-error" style="display:none;margin-bottom:14px"></div>
           <div id="aaMsg" class="panel-alert" style="display:none;margin-bottom:14px"></div>
@@ -737,11 +720,11 @@ $user = requireRole('admin');
               </select>
               <button class="btn-outline btn-sm" id="zsExportBtn" type="button"><i class="bi bi-download"></i>
                 Download CSV</button>
+              <button class="btn-outline btn-sm" id="zsPrintBtn" type="button"><i class="bi bi-printer"></i>
+                Print / Save as PDF</button>
             </div>
           </div>
-          <p class="section-hint">Purchases received from Zeffy through the Zapier sync or a CSV import
-            (Memberships → Zeffy). Totals follow the filters. Zeffy remains the official record, so check it
-            for refunds and the very latest sales.</p>
+          <p class="section-hint">Totals follow the filters. Check Zeffy for refunds.</p>
           <div id="zeffySalesTable" style="overflow-x:auto">
             <p class="loading-text">Loading…</p>
           </div>
@@ -801,7 +784,7 @@ $user = requireRole('admin');
       </div>
       <div class="form-group">
         <label>External Ticket URL</label>
-        <input type="url" id="evTicketUrl" placeholder="https://zeffy.ca/…" />
+        <input type="url" id="evTicketUrl" placeholder="https://www.zeffy.com/…" />
       </div>
       <div class="form-row">
         <div class="form-group">
@@ -844,8 +827,7 @@ $user = requireRole('admin');
     <div class="panel-modal-inner">
       <button class="modal-close" id="closeEventFormsModal"><i class="bi bi-x-lg"></i></button>
       <h3>Event Forms: <span id="eventFormsTitle"></span></h3>
-      <p class="section-hint">Create volunteer sign-up and performer application forms for this event. By default no
-        forms exist.</p>
+      <p class="section-hint">Volunteer and performer sign-up forms for this event.</p>
       <div id="eventFormsMsg" class="panel-alert" style="display:none;margin-bottom:12px"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px" id="eventFormsGrid">
         <p class="loading-text" style="grid-column:1/-1">Loading…</p>
@@ -890,7 +872,7 @@ $user = requireRole('admin');
           <button class="btn-primary btn-sm" id="addQuestionBtn"><i class="bi bi-plus-lg"></i> Add Question</button>
         </div>
         <div id="questionsList">
-          <p class="empty-state">No questions yet. This form just collects a name/sign-up.</p>
+          <p class="empty-state">No questions yet. The form will only ask for a name.</p>
         </div>
       </div>
 
@@ -982,7 +964,6 @@ $user = requireRole('admin');
         <div class="form-group"><label>Type</label><select id="postType">
             <option value="announcement">📢 Announcement</option>
             <option value="news">📰 News</option>
-            <option value="event">🎉 Event Update</option>
           </select></div>
         <div class="form-group"><label>Status</label><select id="postPublished">
             <option value="0">📋 Draft</option>
@@ -1236,7 +1217,7 @@ $user = requireRole('admin');
         </label>
       </div>
       <div class="form-group">
-        <label>Additional family members <small>(optional, one name per line, not including the person above)</small></label>
+        <label>Family members <small>(optional, one per line, not including this person)</small></label>
         <textarea id="activateMemFamily" rows="3" placeholder="e.g.&#10;Priya Kumar&#10;Arun Kumar"></textarea>
       </div>
       <div class="form-group">
@@ -1264,12 +1245,10 @@ $user = requireRole('admin');
       <div class="form-group"><label>Email</label><input type="email" id="uEmail" /></div>
       <div class="form-group"><label>Zeffy Email <small style="color:#6b7280;font-weight:400">(only if they bought on Zeffy
             with a different email)</small></label><input type="email" id="uZeffyEmail" placeholder="Leave blank if none" />
-        <small style="color:#6b7280">Members can link this themselves by confirming from that inbox. Only set it here
-          after checking who they are: the account will see every purchase made with this email.</small></div>
+        <small style="color:#6b7280">Check who they are first: the account will see every purchase made with this email.</small></div>
       <div class="form-group"><label>Phone</label><input type="tel" id="uPhone" /></div>
       <div class="form-group">
-        <label>Roles <small style="color:#6b7280;font-weight:400">(select all that apply; the highest privilege becomes
-            primary)</small></label>
+        <label>Roles <small style="color:#6b7280;font-weight:400">(choose all that apply)</small></label>
         <div class="role-checkbox-grid" id="uRolesGrid">
           <label class="role-check-label"><input type="checkbox" name="uRoles" value="non_member" /> Non-Member</label>
           <label class="role-check-label"><input type="checkbox" name="uRoles" value="member" /> Member</label>
@@ -1290,9 +1269,7 @@ $user = requireRole('admin');
         <label for="uCommitteeTitle">Committee Title <small style="color:#6b7280;font-weight:400">(their job on the
             executive committee)</small></label>
         <select id="uCommitteeTitle"></select>
-        <small style="color:#6b7280">Shown next to their name on announcements, e.g. "Rabi Samuel, Secretary". It's only
-          a name: it doesn't change what they can do (that's the roles above). With no title, coordinators show their
-          coordinator role; admins and members show just their name. Titles come from the Committee page.</small>
+        <small style="color:#6b7280">Their role on the committee. It doesn't change what they can do.</small>
       </div>
       <div class="form-group"><label>Membership Expiry</label><input type="date" id="uExpiry" /></div>
       <div class="form-group"><label>New Password <small>(blank = no change)</small></label><input type="password"
@@ -1317,7 +1294,7 @@ $user = requireRole('admin');
       <div class="multi-upload-zone" id="photoUploadZone">
         <i class="bi bi-cloud-upload"></i>
         <p>Drag &amp; drop photos or click to select</p>
-        <small>JPEG, PNG, WebP &middot; max 10 MB each (auto-compressed) &middot; up to 200 total</small>
+        <small>JPEG, PNG or WebP &middot; up to 10 MB each &middot; 200 photos at most</small>
       </div>
       <input type="file" id="photoFileInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple
         style="display:none" />
@@ -1394,13 +1371,11 @@ $user = requireRole('admin');
     committeeTitles = (d && d.committee_titles) || committeeTitles;
   }
 
-  // "14 Nov 2026" from a stored UTC time ("2026-11-14 18:30:00"), in the viewer's time zone.
+  // "2026-Nov-14" from a stored UTC time ("2026-11-14 18:30:00"), in the viewer's time zone.
   function shortDate(utc) {
-    if (!utc) return '';
-    const d = new Date(String(utc).replace(' ', 'T') + 'Z');
-    return isNaN(d) ? String(utc).slice(0, 10) : d.toLocaleDateString('en-CA', { day: 'numeric', month: 'short', year: 'numeric' });
+    return utc ? otsDate(otsUtc(utc)) : '';
   }
-  // "by the member · 14 Nov 2026" / "by Mem Coord · 14 Nov 2026" for a deactivated or deleted account.
+  // "by the member · 2026-Nov-14" / "by Mem Coord · 2026-Nov-14" for a deactivated or deleted account.
   function statusWhen(u) {
     const by = u.status_changed_by_name === 'self' ? 'by the member'
       : u.status_changed_by_name ? 'by ' + u.status_changed_by_name : '';
@@ -1494,13 +1469,13 @@ $user = requireRole('admin');
     document.getElementById('overviewUsers').innerHTML = allUsers.slice(0, 5).map(u => `
     <div class="mini-row"><span class="user-dot">${esc(u.first_name[0]?.toUpperCase())}</span>
     <span>${esc(u.first_name+' '+u.last_name)}</span>
-    <span class="role-badge role-${u.role}" style="margin-left:auto">${u.role}</span></div>`).join('') ||
+    <span class="role-badge role-${esc(u.role.replace(/_/g, '-'))}" style="margin-left:auto">${esc(ROLE_LABELS[u.role] || u.role)}</span></div>`).join('') ||
       '<p class="empty-state">No users.</p>';
 
     document.getElementById('overviewTickets').innerHTML = allTickets.slice(0, 5).map(t => `
     <div class="mini-row"><i class="bi bi-ticket-perforated"></i>
     <span>${esc(t.member_name)} · ${esc(t.event_title)}</span>
-    <span class="status-badge status-${t.status}" style="margin-left:auto">${t.status}</span></div>`).join('') ||
+    <span class="status-badge status-${esc(t.status)}" style="margin-left:auto">${esc(t.status)}</span></div>`).join('') ||
       '<p class="empty-state">No tickets.</p>';
   }
 
@@ -1530,17 +1505,17 @@ $user = requireRole('admin');
     el.innerHTML = `<table class="data-table"><thead><tr><th>Title</th><th>Date</th><th>Location</th><th>Prices</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>${events.map(ev => `<tr>
       <td><strong>${esc(ev.title)}</strong>${ev.title_tamil?`<br><small class="text-muted">${esc(ev.title_tamil)}</small>`:''}</td>
-      <td>${ev.event_date||'TBD'}${ev.event_time?'<br><small>'+esc(ev.event_time)+(ev.event_end_time?' – '+esc(ev.event_end_time):'')+'</small>':''}</td>
+      <td>${esc(otsDate(ev.event_date, 'To be announced'))}${ev.event_time?'<br><small>'+esc(ev.event_time)+(ev.event_end_time?' – '+esc(ev.event_end_time):'')+'</small>':''}</td>
       <td>${esc(ev.location||'-')}</td>
       <td><small>Member: $${parseFloat(ev.member_price||0).toFixed(2)}<br>Regular: $${parseFloat(ev.regular_price||0).toFixed(2)}</small></td>
       <td><span class="badge badge-${ev.is_upcoming?'upcoming':'past'}">${ev.is_upcoming?'Upcoming':'Past'}</span></td>
       <td><span class="status-badge status-${ev.is_published?'confirmed':'draft'}">${ev.is_published?'Published':'Hidden'}</span></td>
       <td class="action-btns">
-        <button class="btn-sm btn-outline" onclick="editEvent(${ev.id})"><i class="bi bi-pencil"></i></button>
+        <button class="btn-sm btn-outline" onclick="editEvent(${ev.id})"><i class="bi bi-pencil"></i> Edit</button>
         <button class="btn-sm btn-outline" onclick="openEventForms(${ev.id},'${esc(ev.title).replace(/'/g,"\\'")}' )" title="Manage Volunteer/Performer Forms"><i class="bi bi-person-lines-fill"></i> Forms</button>
         <button class="btn-sm btn-outline" onclick="OTSAgenda.open(${ev.id})" title="Agenda images and QR code"><i class="bi bi-qr-code"></i> Agenda</button>
         ${!ev.is_upcoming ? `<button class="btn-sm btn-outline" onclick="openPhotoModal(${ev.id})"><i class="bi bi-images"></i> Photos</button>` : ''}
-        <button class="btn-sm btn-danger" onclick="deleteEvent(${ev.id})"><i class="bi bi-trash"></i></button>
+        <button class="btn-sm btn-danger" onclick="deleteEvent(${ev.id})"><i class="bi bi-trash"></i> Delete</button>
       </td>
     </tr>`).join('')}</tbody></table><p class="table-footer">${events.length === allEvents.length ? events.length + ' event' + (events.length !== 1 ? 's' : '') : events.length + ' of ' + allEvents.length + ' events'}</p>`;
   }
@@ -1619,7 +1594,7 @@ $user = requireRole('admin');
     const msg = document.getElementById('eventSaveMsg');
     if (d.success) {
       msg.className = 'panel-alert alert-success';
-      msg.textContent = '✓ Event saved!';
+      msg.textContent = 'Event saved.';
       msg.style.display = 'block';
       allEvents = [];
       await loadEvents();
@@ -1689,7 +1664,7 @@ $user = requireRole('admin');
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn-sm btn-outline" onclick="openFormBuilder(${currentFormsEventId},'${type}',${f.id})"><i class="bi bi-pencil"></i> Edit Form</button>
           <button class="btn-sm btn-outline" onclick="openSubmissions(${f.id}, '${esc(f.title)}')"><i class="bi bi-list-ul"></i> Submissions</button>
-          <button class="btn-sm btn-danger" onclick="deleteEventFormConfirm(${f.id},'${type}')"><i class="bi bi-trash"></i></button>
+          <button class="btn-sm btn-danger" onclick="deleteEventFormConfirm(${f.id},'${type}')"><i class="bi bi-trash"></i> Delete</button>
         </div>
       </div>`;
       } else {
@@ -1740,7 +1715,7 @@ $user = requireRole('admin');
   function renderQuestionsList(questions) {
     const el = document.getElementById('questionsList');
     if (!questions.length) {
-      el.innerHTML = '<p class="empty-state">No questions yet. This form just collects a name/sign-up.</p>';
+      el.innerHTML = '<p class="empty-state">No questions yet. The form will only ask for a name.</p>';
       return;
     }
     el.innerHTML = `<table class="data-table"><thead><tr><th>#</th><th>Question</th><th>Type</th><th>Required</th><th>Limits</th><th>Actions</th></tr></thead>
@@ -1751,8 +1726,8 @@ $user = requireRole('admin');
     <td>${q.is_required ? '✓' : '-'}</td>
     <td style="font-size:.8rem;color:#6b7280">${q.word_limit>0?q.word_limit+' words':''}${q.char_limit>0?(q.word_limit>0?', ':'')+q.char_limit+' chars':''||'-'}</td>
     <td class="action-btns">
-      <button class="btn-sm btn-outline" onclick="openEditQuestion(${JSON.stringify(q).replace(/"/g,'&quot;')})"><i class="bi bi-pencil"></i></button>
-      <button class="btn-sm btn-danger" onclick="deleteQuestion(${q.id})"><i class="bi bi-trash"></i></button>
+      <button class="btn-sm btn-outline" onclick="openEditQuestion(${JSON.stringify(q).replace(/"/g,'&quot;')})"><i class="bi bi-pencil"></i> Edit</button>
+      <button class="btn-sm btn-danger" onclick="deleteQuestion(${q.id})"><i class="bi bi-trash"></i> Delete</button>
     </td>
   </tr>`).join('')}</tbody></table>`;
   }
@@ -1775,7 +1750,7 @@ $user = requireRole('admin');
       currentFormId = d.form_id;
       document.getElementById('fbFormId').value = d.form_id;
       msg.className = 'panel-alert alert-success';
-      msg.textContent = '✓ Saved!';
+      msg.textContent = 'Saved.';
       msg.style.display = 'block';
       setTimeout(() => msg.style.display = 'none', 2000);
     } else {
@@ -1876,7 +1851,7 @@ $user = requireRole('admin');
     const msg = document.getElementById('questionMsg');
     if (d.success) {
       msg.className = 'panel-alert alert-success';
-      msg.textContent = '✓ Saved!';
+      msg.textContent = 'Saved.';
       msg.style.display = 'block';
       // Refresh questions list
       const fd = await api(`get_event_form_detail&form_id=${currentFormId}`);
@@ -1967,7 +1942,7 @@ $user = requireRole('admin');
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span class="status-badge status-${s.status}">${s.status}</span>
-          <span style="font-size:.78rem;color:#9ca3af">${s.submitted_at?.slice(0,16)||''}</span>
+          <span style="font-size:.78rem;color:#9ca3af">${esc(otsDateTime(otsUtc(s.submitted_at), ''))}</span>
           <select onchange="updateSubStatus(${s.id},this.value)" style="font-size:.8rem;padding:3px 6px;border:1px solid var(--border);border-radius:6px">
             <option value="pending"${s.status==='pending'?' selected':''}>Pending</option>
             <option value="approved"${s.status==='approved'?' selected':''}>Approved</option>
@@ -2030,10 +2005,10 @@ $user = requireRole('admin');
       <td><span class="badge badge-${p.post_type}">${p.post_type}</span></td>
       <td>${esc(p.author_name||'-')}${p.author_title?`<br><small class="text-muted">${esc(p.author_title)}</small>`:''}</td>
       <td><span class="status-badge status-${p.is_published?'confirmed':'draft'}">${p.is_published?'Published':'Draft'}</span></td>
-      <td>${p.created_at?.slice(0,10)||'-'}</td>
+      <td>${esc(otsDate(otsUtc(p.created_at)))}</td>
       <td class="action-btns">
-        <button class="btn-sm btn-outline" onclick="editPost(${p.id})"><i class="bi bi-pencil"></i></button>
-        <button class="btn-sm btn-danger" onclick="deletePost(${p.id})"><i class="bi bi-trash"></i></button>
+        <button class="btn-sm btn-outline" onclick="editPost(${p.id})"><i class="bi bi-pencil"></i> Edit</button>
+        <button class="btn-sm btn-danger" onclick="deletePost(${p.id})"><i class="bi bi-trash"></i> Delete</button>
       </td>
     </tr>`).join('')}</tbody></table>`;
   }
@@ -2091,7 +2066,7 @@ $user = requireRole('admin');
     const msg = document.getElementById('postSaveMsg');
     if (d.success) {
       msg.className = 'panel-alert alert-success';
-      msg.textContent = '✓ Saved!';
+      msg.textContent = 'Saved.';
       msg.style.display = 'block';
       allPosts = [];
       await loadPosts();
@@ -2106,7 +2081,7 @@ $user = requireRole('admin');
     btn.textContent = 'Save Post';
   });
   async function deletePost(id) {
-    if (!confirm('Delete this post?')) return;
+    if (!confirm('Delete this post? This can\'t be undone.')) return;
     const d = await api('delete_post', {
       id
     });
@@ -2130,7 +2105,7 @@ $user = requireRole('admin');
   function renderCommitteeList() {
     const el = document.getElementById('committeeMembersList');
     if (!allMembers.length) {
-      el.innerHTML = '<p class="empty-state">No committee members yet. Click "Add Member" to get started.</p>';
+      el.innerHTML = '<p class="empty-state">No committee members yet.</p>';
       return;
     }
     el.innerHTML = `<table class="data-table"><thead><tr>
@@ -2142,8 +2117,8 @@ $user = requireRole('admin');
     <td>${esc(m.role_english||'-')}</td>
     <td>${m.display_order}</td>
     <td class="action-btns">
-      <button class="btn-sm btn-outline" onclick="openEditMember(${m.id})"><i class="bi bi-pencil"></i></button>
-      <button class="btn-sm btn-danger" onclick="deleteMember(${m.id})"><i class="bi bi-trash"></i></button>
+      <button class="btn-sm btn-outline" onclick="openEditMember(${m.id})"><i class="bi bi-pencil"></i> Edit</button>
+      <button class="btn-sm btn-danger" onclick="deleteMember(${m.id})"><i class="bi bi-trash"></i> Delete</button>
     </td>
   </tr>`).join('')}</tbody></table>`;
   }
@@ -2194,9 +2169,14 @@ $user = requireRole('admin');
 
   document.getElementById('memberPhotoInput')?.addEventListener('change', async function() {
     const file = this.files[0];
+    this.value = '';
     if (!file) return;
+    const problem = OTSUpload.check(file);
+    if (problem) { alert(problem); return; }
+    const pic = await OTSUpload.crop(file, 'committee');   // square, like the photos on the Committee page
+    if (!pic) return;
     const fd = new FormData();
-    fd.append('photo', file);
+    fd.append('photo', pic);
     const r = await fetch('api.php?action=upload_committee_photo', {
       method: 'POST',
       body: fd
@@ -2208,7 +2188,7 @@ $user = requireRole('admin');
       prev.src = d.path;
       prev.style.display = 'block';
     } else {
-      alert(d.error || 'Upload failed');
+      alert(d.error || 'The photo didn\'t upload. Please try again.');
     }
   });
 
@@ -2229,7 +2209,7 @@ $user = requireRole('admin');
     const msg = document.getElementById('memberSaveMsg');
     if (d.success) {
       msg.className = 'panel-alert alert-success';
-      msg.textContent = '✓ Saved!';
+      msg.textContent = 'Saved.';
       msg.style.display = 'block';
       allMembers = [];
       await loadCommitteeMembers();
@@ -2259,7 +2239,7 @@ $user = requireRole('admin');
   function renderTiersList() {
     const el = document.getElementById('pricingTiersList');
     if (!allTiers.length) {
-      el.innerHTML = '<p class="empty-state">No pricing tiers. Click "Add Tier" to create one.</p>';
+      el.innerHTML = '<p class="empty-state">No membership plans yet.</p>';
       return;
     }
     el.innerHTML = `<table class="data-table"><thead><tr>
@@ -2272,8 +2252,8 @@ $user = requireRole('admin');
     <td>${t.is_featured ? '<span class="role-badge role-admin">★ Featured</span>' : '-'}</td>
     <td>${t.display_order}</td>
     <td class="action-btns">
-      <button class="btn-sm btn-outline" onclick="openEditTier(${t.id})"><i class="bi bi-pencil"></i></button>
-      <button class="btn-sm btn-danger" onclick="deleteTier(${t.id})"><i class="bi bi-trash"></i></button>
+      <button class="btn-sm btn-outline" onclick="openEditTier(${t.id})"><i class="bi bi-pencil"></i> Edit</button>
+      <button class="btn-sm btn-danger" onclick="deleteTier(${t.id})"><i class="bi bi-trash"></i> Delete</button>
     </td>
   </tr>`).join('')}</tbody></table>`;
   }
@@ -2337,7 +2317,7 @@ $user = requireRole('admin');
     const msg = document.getElementById('tierSaveMsg');
     if (d.success) {
       msg.className = 'panel-alert alert-success';
-      msg.textContent = '✓ Saved!';
+      msg.textContent = 'Saved.';
       msg.style.display = 'block';
       allTiers = [];
       loadPricingTiers();
@@ -2361,7 +2341,7 @@ $user = requireRole('admin');
     });
     const msg = document.getElementById('registerUrlMsg');
     msg.className = d.success ? 'panel-alert alert-success' : 'panel-alert alert-error';
-    msg.textContent = d.success ? '✓ URL saved!' : (d.error || 'Failed.');
+    msg.textContent = d.success ? 'Saved.' : (d.error || 'Couldn\'t save.');
     msg.style.display = 'block';
     btn.disabled = false;
     btn.textContent = 'Save URL';
@@ -2381,7 +2361,7 @@ $user = requireRole('admin');
   function renderBenefitsList() {
     const el = document.getElementById('benefitPanelsList');
     if (!allBenefits.length) {
-      el.innerHTML = '<p class="empty-state">No benefit panels yet. Click "Add Panel" to create one.</p>';
+      el.innerHTML = '<p class="empty-state">No benefit cards yet.</p>';
       return;
     }
     el.innerHTML = `<table class="data-table"><thead><tr>
@@ -2392,8 +2372,8 @@ $user = requireRole('admin');
     <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted);font-size:.85rem">${esc(b.content.replace(/<[^>]+>/g,''))}</td>
     <td>${b.display_order}</td>
     <td class="action-btns">
-      <button class="btn-sm btn-outline" onclick="openEditBenefit(${b.id})"><i class="bi bi-pencil"></i></button>
-      <button class="btn-sm btn-danger" onclick="deleteBenefit(${b.id})"><i class="bi bi-trash"></i></button>
+      <button class="btn-sm btn-outline" onclick="openEditBenefit(${b.id})"><i class="bi bi-pencil"></i> Edit</button>
+      <button class="btn-sm btn-danger" onclick="deleteBenefit(${b.id})"><i class="bi bi-trash"></i> Delete</button>
     </td>
   </tr>`).join('')}</tbody></table>`;
   }
@@ -2452,7 +2432,7 @@ $user = requireRole('admin');
     const msg = document.getElementById('benefitSaveMsg');
     if (d.success) {
       msg.className = 'panel-alert alert-success';
-      msg.textContent = '✓ Saved!';
+      msg.textContent = 'Saved.';
       msg.style.display = 'block';
       allBenefits = [];
       loadBenefitPanels();
@@ -2483,7 +2463,7 @@ $user = requireRole('admin');
   function renderVisionStats() {
     const el = document.getElementById('visionStatsList');
     if (!allVisionStats.length) {
-      el.innerHTML = '<p class="empty-state">No stats yet. Click "Add Stat" to create one.</p>';
+      el.innerHTML = '<p class="empty-state">No numbers yet.</p>';
       return;
     }
     el.innerHTML = `<table class="data-table"><thead><tr>
@@ -2493,8 +2473,8 @@ $user = requireRole('admin');
     <td>${esc(s.label)}</td>
     <td>${s.display_order}</td>
     <td class="action-btns">
-      <button class="btn-sm btn-outline" onclick="openEditStat(${s.id})"><i class="bi bi-pencil"></i></button>
-      <button class="btn-sm btn-danger"  onclick="deleteStat(${s.id})"><i class="bi bi-trash"></i></button>
+      <button class="btn-sm btn-outline" onclick="openEditStat(${s.id})"><i class="bi bi-pencil"></i> Edit</button>
+      <button class="btn-sm btn-danger"  onclick="deleteStat(${s.id})"><i class="bi bi-trash"></i> Delete</button>
     </td>
   </tr>`).join('')}</tbody></table>`;
   }
@@ -2502,7 +2482,7 @@ $user = requireRole('admin');
   function renderVisionValues() {
     const el = document.getElementById('visionValuesList');
     if (!allVisionValues.length) {
-      el.innerHTML = '<p class="empty-state">No core values yet. Click "Add Value" to create one.</p>';
+      el.innerHTML = '<p class="empty-state">No values yet.</p>';
       return;
     }
     el.innerHTML = `<table class="data-table"><thead><tr>
@@ -2512,8 +2492,8 @@ $user = requireRole('admin');
     <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted);font-size:.85rem">${esc(v.description)}</td>
     <td>${v.display_order}</td>
     <td class="action-btns">
-      <button class="btn-sm btn-outline" onclick="openEditValue(${v.id})"><i class="bi bi-pencil"></i></button>
-      <button class="btn-sm btn-danger"  onclick="deleteValue(${v.id})"><i class="bi bi-trash"></i></button>
+      <button class="btn-sm btn-outline" onclick="openEditValue(${v.id})"><i class="bi bi-pencil"></i> Edit</button>
+      <button class="btn-sm btn-danger"  onclick="deleteValue(${v.id})"><i class="bi bi-trash"></i> Delete</button>
     </td>
   </tr>`).join('')}</tbody></table>`;
   }
@@ -2566,7 +2546,7 @@ $user = requireRole('admin');
     const msg = document.getElementById('statSaveMsg');
     if (d.success) {
       msg.className = 'panel-alert alert-success';
-      msg.textContent = '✓ Saved!';
+      msg.textContent = 'Saved.';
       msg.style.display = 'block';
       allVisionStats = [];
       loadVision();
@@ -2628,7 +2608,7 @@ $user = requireRole('admin');
     const msg = document.getElementById('valueSaveMsg');
     if (d.success) {
       msg.className = 'panel-alert alert-success';
-      msg.textContent = '✓ Saved!';
+      msg.textContent = 'Saved.';
       msg.style.display = 'block';
       allVisionValues = [];
       loadVision();
@@ -2654,7 +2634,7 @@ $user = requireRole('admin');
   function renderSlideshowGrid() {
     const el = document.getElementById('slideshowGrid');
     if (!allSlidePhotos.length) {
-      el.innerHTML = '<p class="empty-state">No photos yet. Upload some to get started.</p>';
+      el.innerHTML = '<p class="empty-state">No photos yet.</p>';
       return;
     }
     el.innerHTML = allSlidePhotos.map(p => `
@@ -2711,7 +2691,7 @@ $user = requireRole('admin');
       else fail++;
     }
     msg.className = fail ? 'panel-alert alert-error' : 'panel-alert alert-success';
-    msg.textContent = `✓ ${ok} uploaded${fail ? `, ${fail} failed` : ''}.`;
+    msg.textContent = `${ok} uploaded${fail ? `, ${fail} failed` : ''}.`;
     this.value = '';
     loadSlideshowPhotos();
     setTimeout(() => msg.style.display = 'none', 4000);
@@ -2858,7 +2838,7 @@ $user = requireRole('admin');
            style="border:1px solid #e5e7eb;border-left:4px solid ${m.is_read == 0 ? '#6b0f1a' : '#e5e7eb'};border-radius:8px;padding:14px 16px;margin-bottom:10px;background:${m.is_read == 0 ? '#fffaf5' : '#fff'}">
         <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
           <strong>${esc(m.first_name)} ${esc(m.last_name)}</strong>
-          <span style="font-size:.8rem;color:#9ca3af">${esc((m.created_at||'').slice(0,16).replace('T',' '))}${m.emailed == 1 ? '' : ' · ✉️ not emailed'}</span>
+          <span style="font-size:.8rem;color:#9ca3af">${esc(otsDateTime(otsUtc(m.created_at), ''))}${m.emailed == 1 ? '' : ' · ✉️ not emailed'}</span>
         </div>
         <div style="font-size:.85rem;margin:2px 0 8px"><a href="mailto:${esc(m.email)}" style="color:#6b0f1a;font-weight:600">${esc(m.email)}</a></div>
         <div style="white-space:pre-wrap;color:#374151;font-size:.92rem">${esc(m.message)}</div>
@@ -2908,9 +2888,7 @@ $user = requireRole('admin');
   function aaDate(s) {
     if (!s) return '';
     // Plain dates are calendar days (no time zone); timestamps are stored in UTC.
-    const d = s.length <= 10 ? new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10))
-                             : new Date(s.replace(' ', 'T') + 'Z');
-    return isNaN(d) ? s : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    return s.length <= 10 ? otsDate(s) : otsDate(otsUtc(s));
   }
 
   async function loadAutoAccounts() {
@@ -3064,7 +3042,7 @@ $user = requireRole('admin');
       <tbody>${users.map(u => `<tr class="row-deleted">
         <td><strong>${esc(u.membership_number || '-')}</strong></td>
         <td><span class="deleted-name">Deleted account</span><span class="status-when">Deleted ${esc(statusWhen(u))}</span></td>
-        <td>${u.created_at?.slice(0,10)||'-'}</td>
+        <td>${esc(otsDate(otsUtc(u.created_at)))}</td>
       </tr>`).join('')}</tbody></table><p class="table-footer">${users.length} deleted account${users.length != 1 ? 's' : ''}</p>`;
       return;
     }
@@ -3075,14 +3053,14 @@ $user = requireRole('admin');
       <td>${[u.role].concat(safeParseRoles(u.extra_roles)).map(r=>`<span class="role-badge role-${r.replace(/_/g,'-')}" style="font-size:.75rem;margin-right:2px">${{non_member:'Non-Member',member:'Member',social_media:'Social Media',membership_coordinator:'Membership Coord.',cultural_coordinator:'Cultural Coord.',sports_coordinator:'Sports Coord.',coordinator:'Coordinator',admin:'Admin'}[r]||r}</span>`).join('')}</td>
       <td>${esc(u.membership_number||'-')}</td>
       <td>${u.membership_expiry||'-'}</td>
-      <td>${u.created_at?.slice(0,10)||'-'}</td>
+      <td>${esc(otsDate(otsUtc(u.created_at)))}</td>
       <td class="action-btns">
-        ${u.invite_pending==1?`<button class="btn-sm btn-outline" title="Resend invite" onclick="resendInvite(${u.id})"><i class="bi bi-send"></i></button>`:''}
-        <button class="btn-sm btn-outline" onclick="editUser(${u.id})" title="Edit"><i class="bi bi-pencil"></i></button>
+        ${u.invite_pending==1?`<button class="btn-sm btn-outline" onclick="resendInvite(${u.id})"><i class="bi bi-send"></i> Resend Invite</button>`:''}
+        <button class="btn-sm btn-outline" onclick="editUser(${u.id})"><i class="bi bi-pencil"></i> Edit</button>
         ${u.invite_pending==1 || u.id == MY_ID ? '' : u.account_status === 'inactive'
-          ? `<button class="btn-sm btn-outline" title="Reactivate: let them sign in again" onclick="setUserStatus(${u.id},'active')"><i class="bi bi-person-check"></i></button>`
-          : `<button class="btn-sm btn-outline" title="Deactivate: stop them signing in, keep their records" onclick="setUserStatus(${u.id},'inactive')"><i class="bi bi-person-slash"></i></button>`}
-        <button class="btn-sm btn-danger" title="${u.invite_pending==1?'Cancel invite':'Delete: erase their details and records, keep the member ID'}" onclick="deleteUser(${u.id})"><i class="bi bi-trash"></i></button>
+          ? `<button class="btn-sm btn-outline" onclick="setUserStatus(${u.id},'active')"><i class="bi bi-person-check"></i> Reactivate</button>`
+          : `<button class="btn-sm btn-outline" onclick="setUserStatus(${u.id},'inactive')"><i class="bi bi-person-slash"></i> Deactivate</button>`}
+        <button class="btn-sm btn-danger" onclick="deleteUser(${u.id})"><i class="bi bi-trash"></i> ${u.invite_pending==1 ? 'Cancel Invite' : 'Delete'}</button>
       </td>
     </tr>`).join('')}</tbody></table><p class="table-footer">${users.length === allUsers.length ? users.length + ' user' + (users.length != 1 ? 's' : '') : users.length + ' of ' + allUsers.length + ' users'}</p>`;
   }
@@ -3196,7 +3174,7 @@ $user = requireRole('admin');
     }
     if (d.success) {
       msg.className = 'panel-alert alert-success';
-      msg.textContent = '✓ User updated!' + note;
+      msg.textContent = 'Saved.' + note;
       msg.style.display = 'block';
       allUsers = [];
       await loadUsers();
@@ -3227,8 +3205,8 @@ $user = requireRole('admin');
     if (d.success) {
       msg.className = d.emailed ? 'panel-alert alert-success' : 'panel-alert alert-error';
       msg.textContent = d.emailed
-        ? '✓ Invite sent! The account shows as "Invite pending" until they set a password.'
-        : 'Account created, but the email could not be sent. Use the resend button in the table above.';
+        ? 'Invite sent.'
+        : 'Account created, but the email didn\'t send. Use Resend Invite in the table above.';
       ['invEmail', 'invFirstName', 'invLastName'].forEach(id => document.getElementById(id).value = '');
       document.querySelectorAll('input[name="invRoles"]').forEach(c => c.checked = false);
       allUsers = [];
@@ -3380,7 +3358,7 @@ $user = requireRole('admin');
     msg.style.display = 'inline';
     if (d.success) {
       msg.style.color = '#166534';
-      msg.textContent = '✓ Roles updated!';
+      msg.textContent = 'Roles saved.';
       allUsers = [];
       loadUsers();
     } else {
@@ -3445,14 +3423,15 @@ $user = requireRole('admin');
       el.innerHTML = `<p class="empty-state">${allZeffySales.length ? 'No purchases match.' : 'No Zeffy purchases received yet.'}</p>`;
       return;
     }
-    el.innerHTML = `<table class="data-table"><thead><tr><th>Buyer</th><th>Event</th><th>Tickets</th><th>Qty</th><th>Amount</th><th>Date</th><th>Site Account</th></tr></thead>
+    el.innerHTML = `<table class="data-table"><thead><tr><th>Buyer</th><th>Member ID</th><th>Event</th><th>Tickets</th><th>Qty</th><th>Amount</th><th>Date</th><th>Site Account</th></tr></thead>
     <tbody>${rows.map(p => `<tr>
       <td><strong>${esc(p.buyer_name || '-')}</strong><br><small>${esc(p.buyer_email)}</small></td>
+      <td>${esc(p.member_id || '-')}</td>
       <td>${esc(p.event)}</td>
       <td>${esc(p.details || '-')}${p.family && p.family.length ? `<br><small class="text-muted"><i class="bi bi-people"></i> Family: ${p.family.map(esc).join(', ')}</small>` : ''}</td>
       <td>${p.quantity}</td>
       <td>${money(p.amount || 0)}</td>
-      <td style="white-space:nowrap">${esc(p.bought_at?.slice(0,10) || '-')}</td>
+      <td style="white-space:nowrap">${esc(otsDate(p.bought_at))}</td>
       <td>${p.has_account
         ? '<span class="status-badge status-confirmed">Linked</span>'
         : '<span class="status-badge status-pending">No account</span>'}</td>
@@ -3463,6 +3442,50 @@ $user = requireRole('admin');
   document.getElementById('zsAccountFilter')?.addEventListener('change', renderZeffySalesTable);
   OTSSort.bind('zsSort', 'zeffy_sales', renderZeffySalesTable);
 
+  // A check-in sheet for the door: the filtered purchases, buyers A–Z, with a box to tick.
+  // The browser's print window can also save it as a PDF.
+  document.getElementById('zsPrintBtn')?.addEventListener('click', () => {
+    const rows = filteredZeffySales().slice()
+      .sort((a, b) => cmp.text(a.buyer_name || a.buyer_email, b.buyer_name || b.buyer_email));
+    if (!rows.length) return;
+    const ev = document.getElementById('zsEventFilter')?.value || '';
+    const tickets = rows.reduce((s, p) => s + (p.quantity || 0), 0);
+    const w = window.open('', '_blank');
+    if (!w) { alert('Allow pop-ups for this site to print the list.'); return; }
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(ev || 'All events')} · Check-in</title>
+      <style>
+        @page { size: A4 landscape; margin: 12mm; }
+        body { font: 12px/1.35 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #111; margin: 0; }
+        h1 { font-size: 20px; margin: 0 0 2px; color: #6b0f1a; }
+        .meta { color: #555; margin: 0 0 12px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; vertical-align: top; }
+        th { background: #f3ede0; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+        tr { page-break-inside: avoid; }
+        td.box { width: 22px; } td.box span { display: inline-block; width: 14px; height: 14px; border: 1.5px solid #333; border-radius: 2px; }
+        td.num { text-align: center; width: 40px; }
+        .small { color: #555; font-size: 11px; }
+        .bar { margin: 0 0 12px; } .bar button { font: inherit; padding: 6px 14px; cursor: pointer; }
+        @media print { .bar { display: none; } }
+      </style></head><body>
+      <div class="bar"><button onclick="print()">Print or Save as PDF</button></div>
+      <h1>${esc(ev || 'All events')}</h1>
+      <p class="meta">${rows.length} order${rows.length !== 1 ? 's' : ''} · ${tickets} ticket${tickets !== 1 ? 's' : ''} · printed ${esc(otsDateTime(new Date()))}</p>
+      <table><thead><tr><th></th><th>Name</th><th>Member ID</th><th>Tickets</th><th>Qty</th><th>Family</th><th>Email</th></tr></thead>
+      <tbody>${rows.map(p => `<tr>
+        <td class="box"><span></span></td>
+        <td><strong>${esc(p.buyer_name || '-')}</strong></td>
+        <td>${esc(p.member_id || '')}</td>
+        <td>${esc(p.details || '')}</td>
+        <td class="num">${+p.quantity || 1}</td>
+        <td class="small">${(p.family || []).map(esc).join(', ')}</td>
+        <td class="small">${esc(p.buyer_email || '')}</td>
+      </tr>`).join('')}</tbody></table></body></html>`);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 300);
+  });
+
   document.getElementById('zsExportBtn')?.addEventListener('click', () => {
     const rows = filteredZeffySales();
     if (!rows.length) return;
@@ -3472,9 +3495,9 @@ $user = requireRole('admin');
       if (/^[=+\-@]/.test(s)) s = "'" + s;
       return '"' + s.replace(/"/g, '""') + '"';
     };
-    const header = ['Date', 'Event', 'Buyer Name', 'Email', 'Tickets', 'Family Members', 'Quantity', 'Amount', 'Currency', 'Status', 'Site Account'];
+    const header = ['Date', 'Event', 'Buyer Name', 'Email', 'Member ID', 'Tickets', 'Family Members', 'Quantity', 'Amount', 'Currency', 'Status', 'Site Account'];
     const lines = [header.map(cell).join(',')].concat(rows.map(p => [
-      p.bought_at?.slice(0,10) || '', p.event, p.buyer_name, p.buyer_email, p.details, (p.family || []).join('; '),
+      p.bought_at?.slice(0,10) || '', p.event, p.buyer_name, p.buyer_email, p.member_id || '', p.details, (p.family || []).join('; '),
       p.quantity, (p.amount || 0).toFixed(2), p.currency, p.status, p.has_account ? 'Yes' : 'No'
     ].map(cell).join(',')));
     const ev = document.getElementById('zsEventFilter')?.value || 'all-events';
@@ -3510,12 +3533,12 @@ $user = requireRole('admin');
       <td><strong>${esc(t.member_name)}</strong><br><small>${esc(t.member_email)}</small></td>
       <td>${esc(t.membership_number||'-')}</td>
       <td>${esc(t.event_title)}</td>
-      <td>${t.event_date||'-'}</td>
+      <td>${esc(otsDate(t.event_date))}</td>
       <td><span class="badge badge-${t.ticket_type}">${t.ticket_type}</span></td>
       <td>${t.quantity}</td>
       <td>$${parseFloat(t.total_price||0).toFixed(2)}</td>
       <td><span class="status-badge status-${t.status}">${t.status}</span></td>
-      <td>${t.purchase_date?.slice(0,10)||'-'}</td>
+      <td>${esc(otsDate(otsUtc(t.purchase_date)))}</td>
       <td>
         ${t.status!=='confirmed'?`<button class="btn-sm btn-outline" onclick="updateTicketStatus(${t.id},'confirmed')">Confirm</button>`:''}
         ${t.status!=='cancelled'?`<button class="btn-sm btn-danger"  onclick="updateTicketStatus(${t.id},'cancelled')">Cancel</button>`:''}
@@ -3554,7 +3577,7 @@ $user = requireRole('admin');
     });
     if (d.success) {
       msg.className = 'panel-alert alert-success';
-      msg.textContent = '✓ Contact email saved!';
+      msg.textContent = 'Saved.';
       msg.style.display = 'block';
       setTimeout(() => msg.style.display = 'none', 3000);
     } else {
@@ -3632,7 +3655,7 @@ $user = requireRole('admin');
     btns.forEach(b => b && (b.disabled = false));
     if (d.success) {
       msg.className = 'panel-alert alert-success';
-      msg.textContent = '✓ ' + d.read + ' payments checked. ' + d.new + ' new: ' + d.added_to_accounts +
+      msg.textContent = d.read + ' payments checked. ' + d.new + ' new: ' + d.added_to_accounts +
         ' added to accounts, ' + d.waiting_for_account + ' waiting for an account. ' + d.refunds_removed + ' refunds removed.';
     } else {
       msg.className = 'panel-alert alert-error';
@@ -3732,7 +3755,7 @@ $user = requireRole('admin');
     });
     const msg = document.getElementById('zeffySettingsMsg');
     msg.className = d.success ? 'panel-alert alert-success' : 'panel-alert alert-error';
-    msg.textContent = d.success ? '✓ Settings saved.' : (d.error || 'Failed.');
+    msg.textContent = d.success ? 'Saved.' : (d.error || 'Couldn\'t save.');
     msg.style.display = 'block';
     btn.disabled = false;
     btn.innerHTML = '<i class="bi bi-floppy"></i> Save Settings';
@@ -3845,7 +3868,7 @@ $user = requireRole('admin');
         <td><small>${esc(u.membership_number || '-')}</small></td>
         <td><small>${esc(u.cur_plan || '-')}</small></td>
         <td><span class="mem-status-pill mem-status-pill-${status}">${status}</span></td>
-        <td>${u.membership_expiry || '-'}</td>
+        <td>${esc(otsDate(u.membership_expiry))}</td>
         <td style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="btn-sm btn-primary" onclick="openActivateMem(${u.id},'${esc(u.first_name)} ${esc(u.last_name)}',${isActive})">
             <i class="bi bi-${isActive ? 'arrow-repeat' : 'award'}"></i> ${isActive ? 'Renew' : 'Activate'}
@@ -3872,8 +3895,8 @@ $user = requireRole('admin');
       <td>${esc(m.tier_name || 'Standard')}</td>
       <td><small>${OTSMembers.familyOf({ cur_family: m.family_members }).map(esc).join('<br>') || '-'}</small></td>
       <td>$${parseFloat(m.price_paid||0).toFixed(2)}</td>
-      <td>${m.started_at || '-'}</td>
-      <td>${m.expires_at || '-'}</td>
+      <td>${esc(otsDate(m.started_at))}</td>
+      <td>${esc(otsDate(m.expires_at))}</td>
       <td>${parseInt(m.is_recurring) ? 'Yes' : 'No'}</td>
       <td><span class="mem-status-pill mem-status-pill-${m.status}">${m.status}</span></td>
       <td><small>${esc(m.notes || '-')}</small></td>
@@ -3935,7 +3958,7 @@ $user = requireRole('admin');
     const msg = document.getElementById('activateMemMsg');
     if (d.success) {
       msg.className = 'panel-alert alert-success';
-      msg.textContent = '✓ Membership activated!';
+      msg.textContent = 'Membership saved.';
       msg.style.display = 'block';
       allUsers = [];
       allMembershipHistory = [];
@@ -3984,9 +4007,13 @@ $user = requireRole('admin');
       zone.style.display = 'flex';
     });
     async function doUpload(f) {
+      file.value = '';                          // so choosing the same file again still works
+      const problem = OTSUpload.check(f);
+      if (problem) { OTSUpload.failed(zone, problem); return; }
+      const pic = await OTSUpload.crop(f, dir); // cropped, as it is, or null if they cancelled
+      if (!pic) return;
       OTSUpload.busy(zone);
-      const d = await OTSUpload.send(f, dir);   // always settles: a picture or a reason
-      file.value = '';                          // so choosing the same file again still uploads
+      const d = await OTSUpload.send(pic, dir); // always settles: a picture or a reason
       if (d.success) {
         path.value = d.path;
         prevImg.src = d.path;
@@ -4141,7 +4168,7 @@ $user = requireRole('admin');
     badge.innerHTML = `<i class="bi bi-images"></i> ${n} / 200 photos`;
 
     if (!currentPhotos.length) {
-      grid.innerHTML = '<p class="empty-state" style="grid-column:1/-1">No photos yet. Upload some above!</p>';
+      grid.innerHTML = '<p class="empty-state" style="grid-column:1/-1">No photos yet.</p>';
       return;
     }
 
@@ -4280,7 +4307,7 @@ $user = requireRole('admin');
         <a href="${escAttr(m.url)}" target="_blank" rel="noopener" style="font-size:.78rem;color:var(--gold);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">${esc(m.url)}</a>
       </div>
       <span class="badge badge-${m.type === 'youtube' ? 'upcoming' : 'past'}" style="flex-shrink:0">${m.type === 'youtube' ? '<i class="bi bi-youtube"></i> YouTube' : '<i class="bi bi-link-45deg"></i> Link'}</span>
-      <button class="btn-sm btn-danger" onclick="deleteEventMedia(${m.id})" title="Remove"><i class="bi bi-trash"></i></button>
+      <button class="btn-sm btn-danger" onclick="deleteEventMedia(${m.id})" title="Remove"><i class="bi bi-trash"></i> Delete</button>
     </div>`;
     }).join('');
   }

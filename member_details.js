@@ -40,10 +40,11 @@
     };
   }
 
-  // "Valid 2026-09-12 to 2027-09-12" / "Expired on 2026-09-12" / "No membership"
+  // "Valid 2026-Sep-12 to 2027-Sep-12" / "Expired 2026-Sep-12" / "No membership"
+  const d = v => (window.otsDate ? otsDate(v) : v);
   function validity(s) {
-    if (s.status === 'active') return s.until ? (s.from ? `Valid ${s.from} to ${s.until}` : `Valid until ${s.until}`) : 'Active';
-    if (s.status === 'expired') return s.until ? `Expired on ${s.until}` : 'Expired';
+    if (s.status === 'active') return s.until ? (s.from ? `Valid ${d(s.from)} to ${d(s.until)}` : `Valid until ${d(s.until)}`) : 'Active';
+    if (s.status === 'expired') return s.until ? `Expired ${d(s.until)}` : 'Expired';
     return 'No membership';
   }
 
@@ -76,7 +77,7 @@
     } else {
       c.appendChild(el('span', 'mh-none', s.status === 'none' ? '' : 'No family members listed'));
     }
-    c.appendChild(el('span', 'mh-hint', 'Click the name for full details'));
+    c.appendChild(el('span', 'mh-hint', 'Click for details'));
     return c;
   }
   function showCard(target, u) {
@@ -169,20 +170,20 @@
         top.appendChild(eb);
       }
       famSec.appendChild(top);
-      if (!cur) { famSec.appendChild(el('p', 'md-muted', 'No membership on record, so no family members.')); return; }
+      if (!cur) { famSec.appendChild(el('p', 'md-muted', 'No membership.')); return; }
       if (cur.family.length) {
         const ol = el('ol', 'md-family');
         cur.family.forEach(n => ol.appendChild(el('li', '', n)));
         famSec.appendChild(ol);
-      } else famSec.appendChild(el('p', 'md-muted', 'No additional family members listed.'));
+      } else famSec.appendChild(el('p', 'md-muted', 'No family members listed.'));
       famSec.appendChild(el('p', 'md-source', cur.family_source === 'staff'
-        ? 'Entered or corrected by an organiser.'
-        : cur.family_source === 'zeffy' ? 'As given on the Zeffy membership form.' : ''));
+        ? 'Edited by an organiser.'
+        : cur.family_source === 'zeffy' ? 'From Zeffy.' : ''));
     }
     function editFamily() {
       famSec.innerHTML = '';
       famSec.appendChild(el('h4', '', 'Family members'));
-      famSec.appendChild(el('p', 'md-muted', 'Not including ' + fullName(m) + ', the primary member. Leave a box empty to remove that name.'));
+      famSec.appendChild(el('p', 'md-muted', 'Don\'t include ' + fullName(m) + '. Leave a box empty to remove a name.'));
       const rows = el('div', 'md-edit-rows');
       const addRow = (v = '') => {
         const i = el('input'); i.type = 'text'; i.maxLength = 80; i.value = v; i.placeholder = 'Full name';
@@ -197,14 +198,14 @@
       const err = el('div', 'panel-alert alert-error'); err.hidden = true; famSec.appendChild(err);
       const actions = el('div', 'ots-dialog-actions');
       if (cur.family_source === 'staff' && /zeffy/i.test(cur.notes || '')) {
-        const reset = el('button', 'btn-link md-reset', 'Use the names from Zeffy instead');
+        const reset = el('button', 'btn-link md-reset', 'Use the Zeffy names');
         reset.type = 'button';
         reset.addEventListener('click', () => save({ membership_id: cur.id, reset: true }));
         actions.appendChild(reset);
       }
       const cancel = el('button', 'btn-secondary', 'Cancel'); cancel.type = 'button';
       cancel.addEventListener('click', renderFamily);
-      const ok = el('button', 'btn-primary', 'Save family members'); ok.type = 'button';
+      const ok = el('button', 'btn-primary', 'Save'); ok.type = 'button';
       ok.addEventListener('click', () => save({ membership_id: cur.id, names: [...rows.querySelectorAll('input')].map(i => i.value) }));
       actions.append(cancel, ok);
       famSec.appendChild(actions);
@@ -212,30 +213,13 @@
       async function save(payload) {
         ok.disabled = true; ok.textContent = 'Saving…';
         const r = await call('set_family_members', payload);
-        ok.disabled = false; ok.textContent = 'Save family members';
+        ok.disabled = false; ok.textContent = 'Save';
         if (!r.success) { err.textContent = r.error || 'Could not save.'; err.hidden = false; return; }
         cur.family = r.family; cur.family_source = r.family_source; changed = true;
         renderFamily();
       }
     }
     renderFamily();
-
-    // Earlier memberships
-    if (list.length > 1) {
-      const hist = el('div', 'md-section');
-      hist.appendChild(el('h4', '', 'Earlier memberships'));
-      list.slice(1).forEach(h => {
-        const row = el('div', 'md-hist');
-        const line = el('div', 'md-hist-line');
-        line.appendChild(el('strong', '', h.tier_name || 'Membership'));
-        line.appendChild(el('span', '', `${h.started_at || '?'} to ${h.expires_at || '?'}`));
-        line.appendChild(el('span', 'mem-status-pill mem-status-pill-' + h.status, h.status));
-        row.appendChild(line);
-        if (h.family.length) row.appendChild(el('div', 'md-hist-family', 'Family: ' + h.family.join(', ')));
-        hist.appendChild(row);
-      });
-      box.appendChild(hist);
-    }
 
     wrap.appendChild(box);
     const prevOverflow = document.body.style.overflow;
